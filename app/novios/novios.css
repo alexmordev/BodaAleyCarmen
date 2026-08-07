@@ -9,9 +9,15 @@
 }
 .np-root{background:var(--ivory); font-family:'Inter',sans-serif; color:var(--ink); line-height:1.5; min-height:100vh; -webkit-font-smoothing:antialiased;}
 .np-root *{box-sizing:border-box;}
-.np-root a{color:var(--lila); text-decoration:none;} .np-root a:hover{color:var(--lila-deep);}
-.np-root button{font-family:inherit; cursor:pointer; border:none; background:none;}
-.np-root input,.np-root select,.np-root textarea{font-family:inherit; font-size:15px; color:var(--ink);}
+/* Reset envuelto en :where() a propósito: aporta especificidad 0, así que estas
+   reglas base NO ganan a las clases de más abajo (.btn-primary, .btn-danger,
+   .btn-ghost, .mini…). Sin el :where(), `.np-root button` (0,1,1) pisaba a
+   `.btn-primary` (0,1,0) y dejaba los botones sin fondo ni borde: se veían solo
+   al pasar el ratón, porque `:hover` sí tenía especificidad suficiente. */
+:where(.np-root) a{color:var(--lila); text-decoration:none;}
+:where(.np-root) a:hover{color:var(--lila-deep);}
+:where(.np-root) button{font-family:inherit; cursor:pointer; border:none; background:none; color:inherit;}
+:where(.np-root) input,:where(.np-root) select,:where(.np-root) textarea{font-family:inherit; font-size:15px; color:var(--ink);}
 .np-root ::selection{background:var(--lila-tint);}
 
 .mono{font-family:'JetBrains Mono',monospace;}
@@ -35,12 +41,15 @@
 .topbar-actions{display:flex; align-items:center; gap:10px; flex:0 0 auto;}
 .sync{display:none; align-items:center; gap:7px; font-family:'JetBrains Mono',monospace; font-size:9.5px; letter-spacing:.1em; text-transform:uppercase; color:var(--muted);}
 .sync .dot{width:7px; height:7px; border-radius:50%; background:var(--ok); box-shadow:0 0 0 3px var(--ok-tint);}
+/* el aviso de escritura en curso sí se ve en móvil (el "Actualizado ahora" no) */
+.sync.busy{display:flex; color:var(--lila-deep);}
 .btn{display:inline-flex; align-items:center; gap:8px; font-family:'JetBrains Mono',monospace; font-size:10px; letter-spacing:.12em; text-transform:uppercase;
   padding:11px 16px; border-radius:24px; transition:.2s; white-space:nowrap;}
 .btn svg{width:14px; height:14px;}
 .btn-primary{background:var(--lila); color:#fff;} .btn-primary:hover{background:var(--lila-deep);}
 .btn-ghost{background:var(--card); color:var(--ink-soft); border:1px solid var(--line);} .btn-ghost:hover{border-color:var(--lila); color:var(--lila);}
-.spin{animation:npspin .7s linear infinite;} @keyframes npspin{to{transform:rotate(360deg);}}
+.btn-danger{background:var(--bad); color:#fff;} .btn-danger:hover{background:#a24f4f;}
+.btn:disabled{opacity:.55; cursor:not-allowed; pointer-events:none;}
 
 /* ---------- PAGE HEAD ---------- */
 .head{padding:30px 0 8px;}
@@ -107,6 +116,9 @@ section.card{background:var(--card); border:1px solid var(--line); border-radius
 .mini svg{width:13px; height:13px;}
 .mini:hover{border-color:var(--lila); color:var(--lila);}
 .mini.copied{background:var(--ok-tint); border-color:var(--ok); color:#37725c;}
+.mini.danger{color:#a24f4f;}
+.mini.danger:hover{background:var(--bad-tint); border-color:var(--bad); color:#a24f4f;}
+.row-actions{display:flex; gap:8px; align-items:center; flex-wrap:wrap;}
 
 /* ---------- ACCESS TABLE (desktop) ---------- */
 .twrap{overflow-x:auto; -webkit-overflow-scrolling:touch;}
@@ -173,6 +185,20 @@ select.ctrl{appearance:none; background-image:url("data:image/svg+xml,%3Csvg xml
 .addperson{display:flex; align-items:center; justify-content:center; gap:7px; width:100%; padding:11px; border:1px dashed var(--line); border-radius:10px; background:transparent; color:var(--lila-deep); font-family:'JetBrains Mono',monospace; font-size:10px; letter-spacing:.08em; text-transform:uppercase; margin-top:9px;}
 .addperson svg{width:14px; height:14px;}
 .addperson:hover{border-color:var(--lila);}
+/* fila del invitado principal: se marca con un borde lila y una etiqueta */
+.prow.principal{background:var(--lila-wash); border:1px solid var(--lila-tint); border-radius:12px; padding:10px; margin:-1px;}
+.prow-tag{display:flex; align-items:center; gap:7px; width:100%; font-family:'JetBrains Mono',monospace; font-size:8.5px;
+  letter-spacing:.13em; text-transform:uppercase; color:var(--lila-deep);}
+.prow-tag .why{font-family:'Inter',sans-serif; font-size:11px; letter-spacing:0; text-transform:none; color:var(--ink-soft);}
+.seg .segbtn:disabled{opacity:.4; cursor:not-allowed;}
+
+/* mensaje personalizado del grupo */
+.field .count{margin-left:auto; font-family:'JetBrains Mono',monospace; font-size:9.5px; color:var(--muted); letter-spacing:.06em;}
+.field .lbl-row{display:flex; align-items:baseline; gap:8px;}
+.msg-preview{margin-top:8px; border:1px dashed var(--line); border-radius:11px; padding:12px 14px; background:var(--ivory);}
+.msg-preview .pk{font-family:'JetBrains Mono',monospace; font-size:8.5px; letter-spacing:.13em; text-transform:uppercase; color:var(--muted);}
+.msg-preview .pt{font-family:'Cormorant Garamond',serif; font-style:italic; font-size:17px; line-height:1.35; color:var(--ink); margin-top:6px;}
+
 .kbadge{font-family:'JetBrains Mono',monospace; font-size:8px; letter-spacing:.08em; text-transform:uppercase; padding:2px 6px; border-radius:10px; flex:0 0 auto;}
 .kbadge.adult{background:var(--lila-wash); color:var(--lila-deep);}
 .kbadge.child{background:var(--warn-tint); color:#9a7325;}
@@ -224,9 +250,21 @@ select.ctrl{appearance:none; background-image:url("data:image/svg+xml,%3Csvg xml
 .toast svg{width:15px; height:15px; color:var(--lila);}
 .toast.show{opacity:1; transform:translateX(-50%) translateY(0);}
 
+/* ---------- MODAL DE CONFIRMACIÓN ---------- */
+.np-modal{position:fixed; inset:0; z-index:90; display:grid; place-items:center; padding:22px;
+  background:rgba(44,37,48,.44); backdrop-filter:blur(4px); animation:npfade .2s ease;}
+@keyframes npfade{from{opacity:0;} to{opacity:1;}}
+.np-modal-card{background:var(--card); border:1px solid var(--line); border-radius:var(--r); width:100%; max-width:400px;
+  padding:26px 24px 22px; box-shadow:0 24px 60px rgba(44,37,48,.28); text-align:center; animation:nppop .28s ease;}
+.np-modal-ico{width:52px; height:52px; border-radius:50%; margin:0 auto 14px; display:grid; place-items:center; background:var(--bad-tint); color:#a24f4f;}
+.np-modal-ico svg{width:22px; height:22px;}
+.np-modal-title{font-family:'Cormorant Garamond',serif; font-weight:500; font-size:25px; line-height:1.1; letter-spacing:-.01em; color:var(--ink);}
+.np-modal-text{font-size:13.5px; line-height:1.55; color:var(--ink-soft); margin-top:9px;}
+.np-modal-actions{display:flex; gap:10px; margin-top:22px;}
+.np-modal-actions .btn{flex:1; justify-content:center;}
+
 .empty{padding:40px 20px; text-align:center; color:var(--muted); font-size:13px;}
 .empty .serif{font-size:19px; color:var(--ink-soft); display:block; margin-bottom:4px;}
-.np-loading{padding:80px 20px; text-align:center; color:var(--muted);}
 
 .foot{text-align:center; padding:44px 0 0; color:var(--muted); font-family:'JetBrains Mono',monospace; font-size:9.5px; letter-spacing:.1em; text-transform:uppercase;}
 .foot em{font-family:'Cormorant Garamond',serif; font-style:italic; color:var(--lila); text-transform:none; letter-spacing:0; font-size:14px;}

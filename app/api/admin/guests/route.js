@@ -1,13 +1,15 @@
 // Gestion de invitados por los novios.
-//   GET  /api/admin/guests?token=<novios>            -> lista con enlaces y estado
-//   POST /api/admin/guests?token=<novios>            -> alta de grupo + genera token
+//   GET    /api/admin/guests?token=<novios>                     -> lista con enlaces y estado
+//   POST   /api/admin/guests?token=<novios>                     -> alta de grupo + genera token
+//   DELETE /api/admin/guests?token=<novios>&memberId=<persona>  -> borra a una persona
+//          (si era el ultimo miembro del grupo, borra tambien el grupo -> groupDeleted:true)
 //
 // Body del POST:
-//   { family, role?, allowPlusOne?, seatsAdults?, seatsChildren?,
+//   { family, role?, allowPlusOne?, seatsAdults?, seatsChildren?, message?,
 //     members: [{ name?, editable?, type?, principal?, allowPlusOne? }] }
 import { NextResponse } from 'next/server'
 import { requireNovios } from '@/lib/admin'
-import { guestsWithMembers, createGuest } from '@/lib/repo'
+import { guestsWithMembers, createGuest, deleteGuestMember } from '@/lib/repo'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -48,6 +50,15 @@ export async function POST(req) {
   }
   if (!body || !body.family) return NextResponse.json({ error: 'Falta la etiqueta del grupo (family)' }, { status: 400 })
 
+  // El invitado principal es quien recibe el enlace y el +1: no puede ser una
+  // infancia. El panel ya lo impide en el formulario, pero no confiamos solo en
+  // el cliente (la API es alcanzable con el token de novios).
+  const members = Array.isArray(body.members) ? body.members : []
+  const principal = members.find((m) => m && m.principal) || members[0]
+  if (principal && principal.type === 'menor') {
+    return NextResponse.json({ error: 'El invitado principal debe ser adulto' }, { status: 400 })
+  }
+
   try {
     const { id, token } = await createGuest(body)
     const base = siteBase()
@@ -58,5 +69,23 @@ export async function POST(req) {
   } catch (err) {
     console.error('[api/admin/guests] create error:', err.message)
     return NextResponse.json({ error: 'No se pudo crear el invitado' }, { status: 500 })
+  }
+}
+
+export async function DELETE(req) {
+  const { searchParams } = new URL(req.url)
+  const guard = await requireNovios(searchParams.get('token'))
+  if (!guard.ok) return NextResponse.json({ error: guard.error }, { status: guard.status })
+
+  const memberId = searchParams.get('memberId')
+  if (!memberId) return NextResponse.json({ error: 'Falta memberId' }, { status: 400 })
+
+  try {
+    const { deleted, groupDeleted } = await deleteGuestMember(memberId)
+    if (!deleted) return NextResponse.json({ error: 'Invitado no encontrado' }, { status: 404 })
+    return NextResponse.json({ ok: true, groupDeleted })
+  } catch (err) {
+    console.error('[api/admin/guests] DELETE error:', err.message)
+    return NextResponse.json({ error: 'No se pudo borrar al invitado' }, { status: 500 })
   }
 }

@@ -6,6 +6,7 @@ import { useGSAP } from '@gsap/react'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { CustomEase } from 'gsap/CustomEase'
 import { BANK } from './data/gifts'
+import CoinSpinner from './components/CoinSpinner'
 
 gsap.registerPlugin(useGSAP, ScrollTrigger, CustomEase)
 
@@ -36,12 +37,88 @@ function getGuestName() {
   return (injected && String(injected).trim()) || (fromUrl && fromUrl.trim()) || 'Familia González'
 }
 
+// Rol impreso en el sobre de padrinos. El backend puede inyectarlo con
+// window.__ROL__, o llega por la URL (?rol=Madrina). Fallback: "Padrino".
+// Valores típicos: "Padrino", "Madrina", "Dama de Honor".
+function getGuestRole() {
+  const injected = typeof window !== 'undefined' && window.__ROL__
+  const fromUrl = typeof window !== 'undefined'
+    ? new URLSearchParams(window.location.search).get('rol')
+    : null
+  return (injected && String(injected).trim()) || (fromUrl && fromUrl.trim()) || 'Padrino'
+}
+
+// Destello dorado (canvas) que nace del sobre de padrinos al abrirlo. Portado
+// del diseño "Alejandro & Carmen - Padrinos". Respeta prefers-reduced-motion.
+function goldBurst(openerEl, envEl, canvas) {
+  if (typeof window === 'undefined') return
+  if (window.matchMedia('(prefers-reduced-motion:reduce)').matches) return
+  if (!openerEl || !envEl || !canvas) return
+  const ctx = canvas.getContext('2d')
+  const dpr = Math.min(2, window.devicePixelRatio || 1)
+  const rect = openerEl.getBoundingClientRect()
+  canvas.width = rect.width * dpr
+  canvas.height = rect.height * dpr
+  canvas.style.display = 'block'
+  const envRect = envEl.getBoundingClientRect()
+  const cx = (envRect.left - rect.left + envRect.width / 2) * dpr
+  const cy = (envRect.top - rect.top + envRect.height * 0.42) * dpr
+  const GOLD = ['#EAD08A', '#C79A3B', '#F4E4B4', '#B8862A', '#FFF3D2', '#D9B457']
+  const parts = []
+  const N = 170
+  for (let i = 0; i < N; i++) {
+    const ang = Math.random() * Math.PI * 2
+    const spd = (3 + Math.random() * 11) * dpr
+    const spark = Math.random() < 0.5
+    parts.push({
+      x: cx, y: cy,
+      vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - (3 + Math.random() * 6) * dpr,
+      g: (0.14 + Math.random() * 0.12) * dpr,
+      r: (spark ? 1.4 + Math.random() * 2.2 : 2.5 + Math.random() * 4) * dpr,
+      rot: Math.random() * Math.PI, vr: (Math.random() - 0.5) * 0.35,
+      col: GOLD[(Math.random() * GOLD.length) | 0], spark,
+      life: 0, ttl: 80 + Math.random() * 70,
+    })
+  }
+  let raf = null
+  function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height)
+    let alive = 0
+    for (const p of parts) {
+      p.life++; if (p.life > p.ttl) continue; alive++
+      p.vy += p.g; p.vx *= 0.99; p.x += p.vx; p.y += p.vy; p.rot += p.vr
+      const fade = Math.max(0, 1 - (p.life / p.ttl))
+      ctx.save(); ctx.globalAlpha = fade; ctx.translate(p.x, p.y); ctx.rotate(p.rot)
+      ctx.fillStyle = p.col; ctx.shadowColor = 'rgba(255,231,170,0.9)'; ctx.shadowBlur = 8 * dpr
+      if (p.spark) {
+        ctx.beginPath()
+        for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2; ctx.lineTo(Math.cos(a) * p.r, Math.sin(a) * p.r * 0.34); ctx.lineTo(Math.cos(a + 0.785) * p.r * 0.34, Math.sin(a + 0.785) * p.r) }
+        ctx.closePath(); ctx.fill()
+      } else { ctx.beginPath(); ctx.ellipse(0, 0, p.r, p.r * 1.3, 0, 0, Math.PI * 2); ctx.fill() }
+      ctx.restore()
+    }
+    if (alive > 0) { raf = requestAnimationFrame(draw) }
+    else { cancelAnimationFrame(raf); ctx.clearRect(0, 0, canvas.width, canvas.height); canvas.style.display = 'none' }
+  }
+  raf = requestAnimationFrame(draw)
+}
+
 // --- Sobre / Opener (efecto al abrir la página) ---
-function Opener() {
-  const [guest] = useState(getGuestName)
+// `padrinos`: variante dorada (puertas dobles, sello que se parte, destello
+// dorado). Se activa con el rol 'padrinos' y también con 'novios' (ver
+// openerFor). Cualquier otro rol usa el sobre lila estándar (solapa superior +
+// sello A&C).
+// `name` / `roleLabel` / `letterHi` permiten fijar los textos desde el rol del
+// grupo en vez de leerlos de window/URL (caso novios: "Novia · Carmen").
+function Opener({ padrinos = false, name = null, roleLabel = null, letterHi = null }) {
+  const [guest] = useState(() => name || getGuestName())
+  const [role] = useState(() => roleLabel || getGuestRole())
   const [go, setGo] = useState(false)      // solapa/carta en movimiento
   const [opened, setOpened] = useState(false) // opener desvanecido
   const [gone, setGone] = useState(false)  // opener retirado del DOM
+  const openerRef = useRef(null)
+  const envRef = useRef(null)
+  const goldRef = useRef(null)
 
   useEffect(() => {
     document.body.classList.add('locked')
@@ -53,6 +130,8 @@ function Opener() {
     // El click es el gesto de usuario que habilita el autoplay del audio.
     if (typeof window !== 'undefined') window.dispatchEvent(new Event('wedding:start-audio'))
     setGo(true)
+    // Destello dorado especial para padrinos (nace del sobre al abrir).
+    if (padrinos) setTimeout(() => goldBurst(openerRef.current, envRef.current, goldRef.current), 300)
     setTimeout(() => {
       setOpened(true)
       document.body.classList.remove('locked')
@@ -61,6 +140,56 @@ function Opener() {
   }
 
   if (gone) return null
+
+  if (padrinos) {
+    return (
+      <div ref={openerRef} className={`opener padrinos ${opened ? 'opened' : ''} ${go ? 'igniting' : ''}`}>
+        <div className="halo"></div>
+        <div className="op-role">{role}</div>
+        <div className="op-kicker">Alejandro &amp; Carmen · 07 · XI · 2026</div>
+        <div className="env-stage">
+          <div
+            ref={envRef}
+            className={`env ${go ? 'go' : ''}`}
+            role="button"
+            tabIndex={0}
+            aria-label="Abrir invitación"
+            onClick={open}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open() } }}
+          >
+            <div className="gold-burst"></div>
+            <div className="env-body"></div>
+            <div className="letter">
+              <div className="date">Sábado 7 de noviembre 2026</div>
+              <span className="roletag">{role}</span>
+              <h3>Alejandro <em>&amp;</em> Carmen</h3>
+              <p className="hi">{letterHi || <>Querido <b>{guest}</b>,<br />queremos que camines este día a nuestro lado.</>}</p>
+            </div>
+            <div className="env-addr">
+              <div className="to">{role}</div>
+              <div className="who">{guest}</div>
+            </div>
+            <div className="env-doors">
+              <div className="door l"></div>
+              <div className="door r"></div>
+            </div>
+            <div className="seal">
+              <div className="half l"></div>
+              <div className="half r"></div>
+              <div className="glyph">A<em>&amp;</em>C</div>
+            </div>
+          </div>
+          <div className="op-hint">
+            <span className="tap">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 11V6a2 2 0 0 1 4 0v5" /><path d="M13 8a2 2 0 0 1 4 0v6a6 6 0 0 1-6 6h-1a5 5 0 0 1-4-2l-3-4 1.5-1.2 2.5 1.4V7a2 2 0 0 1 4 0v4" /></svg>
+            </span>
+            <span>Toca para abrir tu invitación</span>
+          </div>
+        </div>
+        <canvas ref={goldRef} id="goldfx"></canvas>
+      </div>
+    )
+  }
 
   return (
     <div className={`opener ${opened ? 'opened' : ''}`}>
@@ -454,7 +583,11 @@ const DIET_OPTIONS = [
 //   }
 function getParty() {
   const injected = typeof window !== 'undefined' && window.__PARTY__
-  if (injected && Array.isArray(injected.guests) && injected.guests.length) return injected
+  // Con backend real se respeta su lista tal cual, AUNQUE venga vacía: un grupo
+  // sin miembros (p. ej. tras borrar a todos en el panel) no debe fabricar un
+  // invitado falso; el formulario mostrará un aviso en su lugar.
+  if (injected && Array.isArray(injected.guests)) return injected
+  // Sin backend (dev / sin token ?i=…): se deriva un grupo mínimo del nombre.
   const guest = getGuestName()
   return {
     family: guest,
@@ -468,7 +601,10 @@ function getParty() {
 // grupo. Espejo de `checkCapacity` en lib/repo.js — el servidor manda, esto solo
 // evita un viaje de ida y vuelta para decir lo mismo. Un límite en 0 significa
 // "sin límite declarado" y no se aplica.
-function capacityError(party, resp, plus) {
+//
+// El acompañante (+1) NO consume lugar de adulto: es un lugar adicional a los
+// miembros listados del grupo, así que se excluye del conteo.
+function capacityError(party, resp) {
   const seats = party.seats || {}
   const maxAdults = Number(seats.adults) || 0
   const maxChildren = Number(seats.children) || 0
@@ -481,8 +617,6 @@ function capacityError(party, resp, plus) {
     if (g.type === 'menor') children++
     else adults++
   })
-  if (party.allowPlusOne && plus.enabled && plus.name.trim()) adults++
-
   if (maxAdults > 0 && adults > maxAdults) {
     return `Tu invitación tiene ${maxAdults} ${maxAdults === 1 ? 'lugar' : 'lugares'} para adultos y estás confirmando ${adults}. Si crees que es un error, escríbenos.`
   }
@@ -501,10 +635,10 @@ function initResponses(party) {
 }
 
 // Fila de un invitado en el formulario.
-function GuestRow({ guest, value, onChange, onReact }) {
+function GuestRow({ guest, value, onChange, onReact, flag }) {
   const setAttend = (v) => { onChange({ attending: v }); onReact(v ? 'happy' : 'sad') }
   return (
-    <div className={`grow ${guest.principal ? 'principal' : ''}`}>
+    <div className={`grow ${guest.principal ? 'principal' : ''} ${flag ? 'needs' : ''}`}>
       <div className="grow-top">
         <div className="who">
           {guest.editable ? (
@@ -543,8 +677,39 @@ function GuestRow({ guest, value, onChange, onReact }) {
   )
 }
 
+// Mensaje de agradecimiento tras confirmar (o al volver con el grupo ya
+// confirmado). `show` dispara la animación de entrada.
+function ThankYou({ show, declined, groupNote }) {
+  return (
+    <div className={`confirmed ${show ? 'show' : ''} ${!declined && groupNote ? 'with-note' : ''}`}>
+      <div className="seal-ok">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 13l4 4L19 7" /></svg>
+      </div>
+      {declined ? (
+        <>
+          <p className="msg">Gracias por <em>avisarnos</em>.<br />Los vamos a extrañar.</p>
+          <p className="msg-sub">Con cariño, Alejandro &amp; Carmen</p>
+        </>
+      ) : (
+        <>
+          <p className="msg">¡Ahí <em>estaremos</em>!<br />Gracias por decir que sí.</p>
+          {groupNote && (
+            <p className="msg-note">
+              <span className="quote" aria-hidden="true">“</span>
+              {groupNote}
+            </p>
+          )}
+          <p className="msg-sub">Nos vemos el 7 de noviembre</p>
+        </>
+      )}
+    </div>
+  )
+}
+
 function Rsvp() {
   const [party] = useState(getParty)
+  // Mensaje personalizado del grupo (opcional). Se muestra al confirmar que sí.
+  const groupNote = (party.message || '').trim()
   const [resp, setResp] = useState(() => initResponses(party))
   const [plus, setPlus] = useState({ enabled: false, name: '', hasDiet: false, diet: '' })
   const [open, setOpen] = useState(false)      // modal "¿Quién asiste?" abierto
@@ -555,11 +720,22 @@ function Rsvp() {
   const [declined, setDeclined] = useState(false)
   const [sending, setSending] = useState(false)   // POST /api/rsvp en vuelo
   const [sendError, setSendError] = useState(null) // fallo de red o aforo
+  // Aviso de validación dentro del cuadro emergente (sustituye a window.alert):
+  // { text, ids } — `ids` marca las filas de invitado que faltan por completar.
+  const [notice, setNotice] = useState(null)
   const btnRef = useRef(null)                  // botón que dispara el modal (origen del confeti)
   const canvasRef = useRef(null)
   const burst = useConfetti(canvasRef)
 
-  const setGuest = (id, patch) => setResp((r) => ({ ...r, [id]: { ...r[id], ...patch } }))
+  // Cualquier cambio en el formulario retira el aviso de validación en curso.
+  const setGuest = (id, patch) => {
+    setNotice(null)
+    setResp((r) => ({ ...r, [id]: { ...r[id], ...patch } }))
+  }
+  const setPlusField = (patch) => {
+    setNotice(null)
+    setPlus((p) => ({ ...p, ...patch }))
+  }
   const react = (mood) => {
     if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('cat:react', { detail: { mood } }))
   }
@@ -585,16 +761,28 @@ function Rsvp() {
     // Validación: todos deben tener respuesta Sí/No.
     const pending = party.guests.filter((g) => resp[g.id].attending == null)
     if (pending.length) {
-      window.alert('Por favor indica para cada invitado si asistirá o no antes de confirmar.')
+      setNotice({
+        text: pending.length === 1
+          ? 'Falta indicar si esta persona nos acompañará.'
+          : 'Falta indicar si estas personas nos acompañarán.',
+        ids: pending.map((g) => g.id),
+      })
       return
     }
     // Nombres sin llenar en invitados editables.
-    const missingName = party.guests.find((g) => g.editable && resp[g.id].attending && !resp[g.id].name.trim())
-    if (missingName) { window.alert('Escribe el nombre de cada invitado que asistirá.'); return }
-    if (plus.enabled && !plus.name.trim()) { window.alert('Escribe el nombre de tu acompañante.'); return }
+    const missingNames = party.guests.filter((g) => g.editable && resp[g.id].attending && !resp[g.id].name.trim())
+    if (missingNames.length) {
+      setNotice({ text: 'Escribe el nombre de cada invitado que asistirá.', ids: missingNames.map((g) => g.id) })
+      return
+    }
+    if (plus.enabled && !plus.name.trim()) {
+      setNotice({ text: 'Escribe el nombre de tu acompañante.', ids: ['plus'] })
+      return
+    }
+    setNotice(null)
 
     // Aforo: no dejamos pasar al repaso si el grupo excede sus lugares.
-    const overCapacity = capacityError(party, resp, plus)
+    const overCapacity = capacityError(party, resp)
     if (overCapacity) { setSendError(overCapacity); return }
     setSendError(null)
 
@@ -677,6 +865,38 @@ function Rsvp() {
     }
   }
 
+  // Grupo que ya confirmó en una visita anterior (guests.confirmed = 1): no se
+  // vuelve a pedir la confirmación, solo se agradece. Se respeta el sentido de
+  // su respuesta (sí / no) leyendo lo que quedó guardado en el grupo.
+  if (party.confirmed && !done) {
+    const wentYes = party.guests.some((g) => g.attending === true) || (party.plusOne && party.plusOne.attending)
+    return (
+      <section className="rsvp" id="rsvp" data-screen-label="Confirmar">
+        <div className="eyebrow reveal" style={{ color: 'var(--lila)', marginBottom: 16 }}>Confirmación</div>
+        <h2 className="reveal">{wentYes ? 'Ya están en la lista' : 'Gracias por avisarnos'}</h2>
+        <p className="invita reveal">
+          <b>{party.family}</b>, ya recibimos su respuesta. No hace falta confirmar de nuevo.
+        </p>
+        <ThankYou show declined={!wentYes} groupNote={groupNote} />
+      </section>
+    )
+  }
+
+  // Grupo real sin invitados asignados (p. ej. quedó vacío en el panel): en vez
+  // de un formulario roto que no puede enviarse, se muestra un aviso claro.
+  if (!party.guests || party.guests.length === 0) {
+    return (
+      <section className="rsvp" id="rsvp" data-screen-label="Confirmar">
+        <div className="eyebrow reveal" style={{ color: 'var(--lila)', marginBottom: 16 }}>Confirmación</div>
+        <h2 className="reveal">¿Nos acompañas?</h2>
+        <p className="invita reveal" style={{ marginTop: 18 }}>
+          <b>Esta invitación aún no tiene invitados asignados.</b>
+          <br />Escríbenos y con gusto lo resolvemos para que puedas confirmar.
+        </p>
+      </section>
+    )
+  }
+
   return (
     <section className="rsvp" id="rsvp" data-screen-label="Confirmar">
       <div className="eyebrow reveal" style={{ color: 'var(--lila)', marginBottom: 16 }}>Confirmación</div>
@@ -698,7 +918,7 @@ function Rsvp() {
         ref={btnRef}
         type="button"
         className={`btn reveal ${done ? 'done' : ''} ${pulse ? 'pulse' : ''}`}
-        onClick={() => { setStep('form'); setOpen(true) }}
+        onClick={() => { setStep('form'); setNotice(null); setSendError(null); setOpen(true) }}
         style={done ? { display: 'none' } : undefined}
       >
         <span className="lbl">¿Quién asiste?</span>
@@ -732,16 +952,17 @@ function Rsvp() {
                         value={resp[g.id]}
                         onChange={(patch) => setGuest(g.id, patch)}
                         onReact={react}
+                        flag={!!notice && notice.ids.includes(g.id)}
                       />
                     ))}
 
                     {party.allowPlusOne && (
-                      <div className="grow plusone">
+                      <div className={`grow plusone ${notice && notice.ids.includes('plus') ? 'needs' : ''}`}>
                         <label className="chk-line">
                           <input
                             type="checkbox"
                             checked={plus.enabled}
-                            onChange={(e) => { setPlus((p) => ({ ...p, enabled: e.target.checked })); react(e.target.checked ? 'happy' : 'sad') }}
+                            onChange={(e) => { setPlusField({ enabled: e.target.checked }); react(e.target.checked ? 'happy' : 'sad') }}
                           />
                           <span>Llevaré un acompañante</span>
                         </label>
@@ -752,15 +973,15 @@ function Rsvp() {
                               type="text"
                               placeholder="Nombre de tu acompañante"
                               value={plus.name}
-                              onChange={(e) => setPlus((p) => ({ ...p, name: e.target.value }))}
+                              onChange={(e) => setPlusField({ name: e.target.value })}
                             />
                             <div className="grow-diet">
                               <label className="chk-line">
-                                <input type="checkbox" checked={plus.hasDiet} onChange={(e) => setPlus((p) => ({ ...p, hasDiet: e.target.checked, diet: '' }))} />
+                                <input type="checkbox" checked={plus.hasDiet} onChange={(e) => setPlusField({ hasDiet: e.target.checked, diet: '' })} />
                                 <span>Tiene alguna restricción alimentaria</span>
                               </label>
                               {plus.hasDiet && (
-                                <select className="diet-sel" value={plus.diet} onChange={(e) => setPlus((p) => ({ ...p, diet: e.target.value }))}>
+                                <select className="diet-sel" value={plus.diet} onChange={(e) => setPlusField({ diet: e.target.value })}>
                                   <option value="">Selecciona…</option>
                                   {DIET_OPTIONS.map((o) => <option key={o} value={o}>{o}</option>)}
                                 </select>
@@ -816,6 +1037,14 @@ function Rsvp() {
             </div>
 
             <div className="rsvp-dialog-foot">
+              {notice && (
+                <p className="rsvp-alert warn" role="alert">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="9" /><path d="M12 7.5v5.5M12 16.5v.01" />
+                  </svg>
+                  <span>{notice.text}</span>
+                </p>
+              )}
               {sendError && (
                 <p className="rsvp-alert" role="alert">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
@@ -834,6 +1063,7 @@ function Rsvp() {
                     <span className="lbl">Volver a editar</span>
                   </button>
                   <button type="button" className="btn" onClick={submit} disabled={sending}>
+                    {sending && <CoinSpinner size={18} decorative />}
                     <span className="lbl">{sending ? 'Enviando…' : 'Enviar confirmación'}</span>
                   </button>
                 </div>
@@ -842,22 +1072,10 @@ function Rsvp() {
           </div>
         </div>
       )}
-      <div className={`confirmed ${done ? 'show' : ''}`}>
-        <div className="seal-ok">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 13l4 4L19 7" /></svg>
-        </div>
-        {declined ? (
-          <>
-            <p className="msg">Gracias por <em>avisarnos</em>.<br />Los vamos a extrañar.</p>
-            <p className="msg-sub">Con cariño, Alejandro &amp; Carmen</p>
-          </>
-        ) : (
-          <>
-            <p className="msg">¡Ahí <em>estaremos</em>!<br />Gracias por decir que sí.</p>
-            <p className="msg-sub">Nos vemos el 7 de noviembre</p>
-          </>
-        )}
-      </div>
+      {/* Mensaje personalizado (opcional, escrito por los novios en el panel):
+          solo se muestra a quien confirma que SÍ asiste. `with-note` amplía el
+          max-height del bloque para que quepa sin recortarse. */}
+      <ThankYou show={done} declined={declined} groupNote={groupNote} />
       <canvas id="confetti" ref={canvasRef}></canvas>
     </section>
   )
@@ -1231,7 +1449,10 @@ function Gate({ state }) {
         <div className="gate-kicker">07 · XI · 2026</div>
         <div className="gate-lg">Alejandro <span className="amp">&amp;</span> Carmen</div>
         {state === 'checking' ? (
-          <p className="gate-msg">Abriendo tu invitación…</p>
+          <div className="gate-loading">
+            <CoinSpinner size={104} label="Abriendo tu invitación" />
+            <p className="gate-msg">Abriendo tu invitación…</p>
+          </div>
         ) : (
           <>
             <div className="gate-rule" aria-hidden="true"></div>
@@ -1248,6 +1469,39 @@ function Gate({ state }) {
   )
 }
 
+// Configuración del sobre a partir del grupo resuelto por el token.
+//   · padrinos -> sobre dorado, rol y nombre desde window/URL (comportamiento previo)
+//   · novios   -> sobre dorado también, pero con su etiqueta propia: "Novia ·
+//     Carmen" o "Novio · Alejandro" según a quién apunte el enlace. Si el enlace
+//     es el compartido (el grupo trae a los dos), se rotula para ambos.
+//   · resto    -> sobre lila estándar
+function openerFor(party) {
+  const role = party?.role
+  if (role === 'padrinos') return { padrinos: true }
+  if (role !== 'novios') return { padrinos: false }
+
+  const hay = `${party.family || ''} ${(party.guests || []).map((g) => g.name || '').join(' ')}`.toLowerCase()
+  const esCarmen = hay.includes('carmen')
+  const esAlejandro = hay.includes('alejandr')
+
+  if (esCarmen && !esAlejandro) {
+    return {
+      padrinos: true, roleLabel: 'Novia', name: 'Carmen',
+      letterHi: <>Querida <b>Carmen</b>,<br />hoy empieza nuestro para siempre.</>,
+    }
+  }
+  if (esAlejandro && !esCarmen) {
+    return {
+      padrinos: true, roleLabel: 'Novio', name: 'Alejandro',
+      letterHi: <>Querido <b>Alejandro</b>,<br />hoy empieza nuestro para siempre.</>,
+    }
+  }
+  return {
+    padrinos: true, roleLabel: 'Novios', name: 'Alejandro & Carmen',
+    letterHi: <>Para <b>los novios</b>,<br />hoy empieza nuestro para siempre.</>,
+  }
+}
+
 export default function WeddingApp() {
   // Token del enlace (?i=<uuid>). Al resolverlo contra el backend se registra el
   // acceso (log de ingresos) y se personaliza el grupo. `dataKey` remonta el
@@ -1255,6 +1509,8 @@ export default function WeddingApp() {
   // que monta las animaciones GSAP (que corre una sola vez).
   const [dataKey, setDataKey] = useState('boot')
   const [noviosToken, setNoviosToken] = useState(null)
+  // Configuración del sobre (variante dorada + textos) según el rol del grupo.
+  const [openerCfg, setOpenerCfg] = useState({ padrinos: false })
   // ¿Este grupo confirma? Los roles exentos (novios/proveedor) no ven el RSVP.
   // Por defecto true: en dev sin token (DEV_OPEN) el formulario sí se muestra.
   const [rsvpRequired, setRsvpRequired] = useState(true)
@@ -1277,6 +1533,7 @@ export default function WeddingApp() {
         window.__INVITADO__ = d.party.family
         setDataKey(d.party.id)
         setRsvpRequired(d.party.rsvpRequired !== false)
+        setOpenerCfg(openerFor(d.party))
         if (d.party.role === 'novios') setNoviosToken(token)
         setAccess('granted')
       })
@@ -1339,7 +1596,7 @@ export default function WeddingApp() {
 
   return (
     <>
-      <Opener key={`op-${dataKey}`} />
+      <Opener key={`op-${dataKey}`} {...openerCfg} />
       <AudioController />
       <NoviosButton token={noviosToken} />
       <div className="device">

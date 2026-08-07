@@ -5,6 +5,7 @@
 // Secciones: stats, resumen por familia (buscar/filtrar), mesas (seating),
 // ingresos recientes y alta de invitados con generación de enlace.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import CoinSpinner, { CoinLoader } from '../components/CoinSpinner'
 import './novios.css'
 
 // --- Roles / RSVP ----------------------------------------------------------
@@ -39,6 +40,7 @@ const IcoX = (p) => svg(<path d="M18 6 6 18M6 6l12 12" />, p)
 const IcoPlus = (p) => svg(<path d="M12 5v14M5 12h14" />, p)
 const IcoUsers = (p) => svg(<><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></>, p)
 const IcoLink = (p) => svg(<><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /></>, p)
+const IcoTrash = (p) => svg(<><path d="M3 6h18" /><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" /><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /><path d="M10 11v6" /><path d="M14 11v6" /></>, p)
 
 const RSVP_COLOR = { yes: 'var(--ok)', no: 'var(--bad)', pend: 'var(--warn)', na: 'var(--muted)' }
 
@@ -54,6 +56,11 @@ export default function NoviosPanel() {
   const [query, setQuery] = useState('')
   const [toast, setToast] = useState(null)
   const toastT = useRef(null)
+  const [confirmP, setConfirmP] = useState(null)  // persona pendiente de borrar (abre modal)
+  const [deleting, setDeleting] = useState(false)
+  // Escritura en curso (crear/borrar mesa, sentar invitado…). Guarda el texto a
+  // mostrar junto al spinner en la barra superior; null = nada en vuelo.
+  const [working, setWorking] = useState(null)
 
   const showToast = useCallback((msg) => {
     setToast(msg)
@@ -134,6 +141,9 @@ export default function NoviosPanel() {
     const rows = f.people.map((p) => ({
       key: p.id, name: p.name, group: f.group, role: f.role, kind: p.kind,
       rsvp: personRsvp(f.role, p.attending), diet: p.diet, last: f.last, link: f.link, isPlus: false,
+      // ¿es el único miembro real del grupo? Si se borra, el grupo entero
+      // desaparece (backend: deleteGuestMember borra el grupo huérfano).
+      lastInGroup: f.people.length === 1,
     }))
     const plusRows = f.plusOnes.map((po, i) => ({
       key: `${f.id}-plus-${i}`, name: po.name, group: f.group, role: f.role, kind: 'adult',
@@ -167,6 +177,7 @@ export default function NoviosPanel() {
   }
 
   const seat = async (memberId, tableId) => {
+    setWorking(tableId ? 'Sentando…' : 'Liberando lugar…')
     try {
       const res = await fetch(`/api/admin/tables?token=${encodeURIComponent(token)}`, {
         method: 'PATCH', headers: { 'Content-Type': 'application/json' },
@@ -174,37 +185,69 @@ export default function NoviosPanel() {
       })
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Error')
       showToast(tableId ? 'Invitado sentado' : 'Quitado de la mesa')
-      load(true)
-    } catch (err) { showToast(err.message) }
+      await load(true)
+    } catch (err) { showToast(err.message) } finally { setWorking(null) }
   }
 
   const addTable = async () => {
+    setWorking('Creando mesa…')
     try {
       const res = await fetch(`/api/admin/tables?token=${encodeURIComponent(token)}`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
       })
       if (!res.ok) throw new Error('Error')
-      showToast('Mesa añadida'); load(true)
-    } catch (err) { showToast(err.message) }
+      showToast('Mesa añadida'); await load(true)
+    } catch (err) { showToast(err.message) } finally { setWorking(null) }
   }
 
   const removeTable = async (id) => {
+    setWorking('Eliminando mesa…')
     try {
       const res = await fetch(`/api/admin/tables?id=${encodeURIComponent(id)}&token=${encodeURIComponent(token)}`, { method: 'DELETE' })
       if (!res.ok) throw new Error('Error')
-      showToast('Mesa eliminada'); load(true)
-    } catch (err) { showToast(err.message) }
+      showToast('Mesa eliminada'); await load(true)
+    } catch (err) { showToast(err.message) } finally { setWorking(null) }
+  }
+
+  // Abre el modal de confirmación para esa persona.
+  const askDelete = (p) => setConfirmP(p)
+
+  // Ejecuta el borrado (llamado desde el modal), con estado de carga y aviso final.
+  const confirmDelete = async () => {
+    if (!confirmP) return
+    setDeleting(true)
+    try {
+      const res = await fetch(
+        `/api/admin/guests?memberId=${encodeURIComponent(confirmP.key)}&token=${encodeURIComponent(token)}`,
+        { method: 'DELETE' },
+      )
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(data.error || 'Error')
+      const name = confirmP.name
+      const group = confirmP.group
+      const groupDeleted = data.groupDeleted
+      setConfirmP(null)
+      await load(true)
+      showToast(groupDeleted ? `Grupo «${group}» eliminado` : `${name} eliminado`)
+    } catch (err) {
+      showToast(err.message)
+    } finally {
+      setDeleting(false)
+    }
   }
 
   // --- Gates ---------------------------------------------------------------
-  if (token === null) return <Shell><div className="np-loading">Cargando…</div></Shell>
+  if (token === null) return <Shell><CoinLoader>Abriendo el panel…</CoinLoader></Shell>
   if (!token) return <Shell><div className="empty"><span className="serif">Acceso restringido</span>Falta el token en la URL (<code>?token=…</code>).</div></Shell>
+  // Primera carga: hasta que llegan los datos no se pinta un panel en ceros.
+  if (loading) return <Shell><CoinLoader>Trayendo a tus invitados…</CoinLoader></Shell>
 
   return (
     <Shell
       refreshing={refreshing}
+      working={working}
       onRefresh={() => load(true)}
-      lastSync={loading ? '' : 'Actualizado ahora'}
+      lastSync="Actualizado ahora"
     >
       <header className="head">
         <div className="eyebrow">Accesos &amp; confirmaciones</div>
@@ -263,7 +306,7 @@ export default function NoviosPanel() {
         <div className="flist">
           {shown.length === 0
             ? <div className="empty"><span className="serif">Sin resultados</span>Prueba con otro filtro o búsqueda.</div>
-            : shown.map((p) => <PersonCard key={p.key} p={p} onCopy={copy} />)}
+            : shown.map((p) => <PersonCard key={p.key} p={p} onCopy={copy} onDelete={askDelete} />)}
         </div>
 
         {/* desktop table */}
@@ -284,7 +327,12 @@ export default function NoviosPanel() {
                       <td><span className={`kbadge ${p.kind}`}>{p.kind === 'child' ? 'Infancia' : 'Adulto'}</span></td>
                       <td className={p.diet ? '' : 'dim'}>{p.diet || '—'}</td>
                       <td><RsvpBadge r={p.rsvp} /></td>
-                      <td><button className="mini" onClick={() => copy(p.link)}><IcoCopy />Enlace</button></td>
+                      <td>
+                        <div className="row-actions">
+                          <button className="mini" onClick={() => copy(p.link)}><IcoCopy />Enlace</button>
+                          {!p.isPlus && <button className="mini danger" onClick={() => askDelete(p)}><IcoTrash />Borrar</button>}
+                        </div>
+                      </td>
                     </tr>
                   ))}
               </tbody>
@@ -300,7 +348,12 @@ export default function NoviosPanel() {
             <h2>Mesas</h2>
             <div className="desc">Sienta a cada invitado en su mesa. El color indica quién ya confirmó.</div>
           </div>
-          <div className="side"><button className="btn btn-ghost" onClick={addTable}><IcoPlus />Añadir mesa</button></div>
+          <div className="side">
+            <button className="btn btn-ghost" onClick={addTable} disabled={working === 'Creando mesa…'}>
+              {working === 'Creando mesa…' ? <CoinSpinner size={16} decorative /> : <IcoPlus />}
+              {working === 'Creando mesa…' ? 'Creando…' : 'Añadir mesa'}
+            </button>
+          </div>
         </div>
         <Pool people={allPeople.filter((p) => !p.table_id)} />
         <div className="mesas">
@@ -358,13 +411,26 @@ export default function NoviosPanel() {
 
       <div className="foot">Hecho con <em>cariño</em> · 07 · noviembre · 2026</div>
 
+      {confirmP && (
+        <ConfirmDialog
+          person={confirmP}
+          busy={deleting}
+          onCancel={() => { if (!deleting) setConfirmP(null) }}
+          onConfirm={confirmDelete}
+        />
+      )}
+
       {toast && <div className="toast show"><IcoCheck /><span>{toast}</span></div>}
     </Shell>
   )
 }
 
 // --- Shell (topbar + app frame) --------------------------------------------
-function Shell({ children, onRefresh, refreshing, lastSync }) {
+// `working` es el texto de una escritura en vuelo (crear/borrar mesa, sentar…);
+// mientras dure, el punto verde de "Actualizado ahora" cede su sitio a la
+// carita, para que cualquier alta o baja tenga indicador aunque el botón que la
+// disparó no lo lleve.
+function Shell({ children, onRefresh, refreshing, working, lastSync }) {
   return (
     <div className="np-root">
       <div className="topbar">
@@ -377,10 +443,12 @@ function Shell({ children, onRefresh, refreshing, lastSync }) {
             </div>
           </div>
           <div className="topbar-actions">
-            {lastSync ? <div className="sync"><span className="dot" /><span>{lastSync}</span></div> : null}
+            {working
+              ? <div className="sync busy"><CoinSpinner size={20} decorative /><span>{working}</span></div>
+              : lastSync ? <div className="sync"><span className="dot" /><span>{lastSync}</span></div> : null}
             {onRefresh && (
               <button className="btn btn-primary" onClick={onRefresh} disabled={refreshing}>
-                <IcoRefresh className={refreshing ? 'spin' : undefined} />
+                {refreshing ? <CoinSpinner size={18} decorative /> : <IcoRefresh />}
                 <span>{refreshing ? 'Actualizando…' : 'Actualizar'}</span>
               </button>
             )}
@@ -399,7 +467,7 @@ function RsvpBadge({ r }) {
   return <span className={`rsvp ${r}`}><span className="d" />{RSVP_LABEL[r]}</span>
 }
 
-function PersonCard({ p, onCopy }) {
+function PersonCard({ p, onCopy, onDelete }) {
   return (
     <div className="fam">
       <div className="fam-top">
@@ -417,6 +485,43 @@ function PersonCard({ p, onCopy }) {
       </div>
       <div className="fam-actions">
         <button className="mini" onClick={() => onCopy(p.link)}><IcoCopy />Copiar enlace</button>
+        {!p.isPlus && <button className="mini danger" onClick={() => onDelete(p)}><IcoTrash />Borrar</button>}
+      </div>
+    </div>
+  )
+}
+
+// Modal de confirmación de borrado. Reemplaza al window.confirm nativo para
+// mantener el diseño del panel. Cierra con Escape o clic fuera (salvo mientras
+// borra) y muestra estado de carga en el botón de acción.
+function ConfirmDialog({ person, busy, onCancel, onConfirm }) {
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape' && !busy) onCancel() }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [busy, onCancel])
+
+  // Si es el único invitado del grupo, al borrarlo también se elimina el grupo
+  // y su enlace (el backend borra el grupo huérfano). Se avisa explícitamente.
+  const lastInGroup = person.lastInGroup
+  return (
+    <div className="np-modal" role="dialog" aria-modal="true" onClick={busy ? undefined : onCancel}>
+      <div className="np-modal-card" onClick={(e) => e.stopPropagation()}>
+        <div className="np-modal-ico"><IcoTrash /></div>
+        <h3 className="np-modal-title">¿Borrar a {person.name}?</h3>
+        <p className="np-modal-text">
+          {lastInGroup ? (
+            <>Es el único invitado de <b>{person.group}</b>. Al borrarlo se eliminará también el <b>grupo y su enlace de invitación</b>. Esta acción no se puede deshacer.</>
+          ) : (
+            <>Se quitará de <b>{person.group}</b> y del formulario de confirmación. Esta acción no se puede deshacer.</>
+          )}
+        </p>
+        <div className="np-modal-actions">
+          <button className="btn btn-ghost" onClick={onCancel} disabled={busy}>Cancelar</button>
+          <button className="btn btn-danger" onClick={onConfirm} disabled={busy}>
+            {busy ? <><CoinSpinner size={18} decorative />Eliminando…</> : <><IcoTrash />{lastInGroup ? 'Sí, eliminar grupo' : 'Sí, eliminar'}</>}
+          </button>
+        </div>
       </div>
     </div>
   )
@@ -475,11 +580,19 @@ function Mesa({ table, seated, pool, onSeat, onUnseat, onDelete }) {
 }
 
 // --- Alta de invitado ------------------------------------------------------
+// Límite del mensaje personalizado del grupo. Se muestra en la pantalla de
+// "confirmado" del sitio (bloque .confirmed), debajo de "¡Ahí estaremos!", en
+// tipografía serif itálica: pensado para 2-3 líneas, no para un párrafo largo.
+const MSG_MAX = 240
+
 let pidSeq = 0
 function NewGuest({ token, onCreated, showToast }) {
   const [group, setGroup] = useState('')
   const [role, setRole] = useState('invitado')
   const [plus, setPlus] = useState(false)
+  const [message, setMessage] = useState('')
+  // El primero de la lista es SIEMPRE el invitado principal (el que recibe el
+  // enlace y el +1). Por eso no puede ser una infancia.
   const [people, setPeople] = useState(() => [{ pid: ++pidSeq, name: '', kind: 'adult' }])
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState(null)
@@ -489,23 +602,50 @@ function NewGuest({ token, onCreated, showToast }) {
 
   const setPerson = (pid, patch) => setPeople((ps) => ps.map((p) => p.pid === pid ? { ...p, ...patch } : p))
   const addPerson = () => setPeople((ps) => [...ps, { pid: ++pidSeq, name: '', kind: 'adult' }])
-  const removePerson = (pid) => setPeople((ps) => ps.length > 1 ? ps.filter((p) => p.pid !== pid) : ps)
+
+  // Al quitar a alguien puede quedar una infancia en el primer puesto: se
+  // reasciende a adulto y se avisa, para no generar nunca un grupo cuyo
+  // principal sea menor.
+  const removePerson = (pid) => setPeople((ps) => {
+    if (ps.length <= 1) return ps
+    const next = ps.filter((p) => p.pid !== pid)
+    if (next[0].kind === 'child') {
+      showToast('El invitado principal debe ser adulto')
+      next[0] = { ...next[0], kind: 'adult' }
+    }
+    return next
+  })
+
+  // Bloqueo explícito: marcar "Infancia" en el principal no cambia nada y
+  // explica por qué (el botón además va deshabilitado).
+  const setKind = (pid, kind, isPrincipal) => {
+    if (isPrincipal && kind === 'child') {
+      showToast('El invitado principal debe ser adulto')
+      return
+    }
+    setPerson(pid, { kind })
+  }
 
   const submit = async (e) => {
     e.preventDefault()
     if (!group.trim()) { showToast('Escribe el nombre del grupo'); return }
     for (const p of people) if (!p.name.trim()) { showToast('Cada persona necesita un nombre'); return }
+    if (people[0].kind !== 'adult') { showToast('El invitado principal debe ser adulto'); return }
     setBusy(true); setResult(null)
     try {
       const members = people.map((p, i) => ({ name: p.name.trim(), type: p.kind === 'child' ? 'menor' : 'adulto', principal: i === 0 }))
       const res = await fetch(`/api/admin/guests?token=${encodeURIComponent(token)}`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ family: group.trim(), role, allowPlusOne: plus, seatsAdults: adults, seatsChildren: children, members }),
+        body: JSON.stringify({
+          family: group.trim(), role, allowPlusOne: plus,
+          seatsAdults: adults, seatsChildren: children, members,
+          message: message.trim(),
+        }),
       })
       const j = await res.json()
       if (!res.ok) throw new Error(j.error || 'Error')
       setResult({ name: `${group.trim()} · ${people.length} lugar(es)${plus ? ' · +1' : ''}`, link: j.link })
-      setGroup(''); setPlus(false); setPeople([{ pid: ++pidSeq, name: '', kind: 'adult' }])
+      setGroup(''); setPlus(false); setMessage(''); setPeople([{ pid: ++pidSeq, name: '', kind: 'adult' }])
       showToast('Invitado creado')
       onCreated?.()
     } catch (err) { showToast(err.message) } finally { setBusy(false) }
@@ -547,26 +687,68 @@ function NewGuest({ token, onCreated, showToast }) {
               </div>
             </div>
             <div className="field">
-              <label>Invitados <span className="hint">· nombre obligatorio · marca adulto o infancia</span></label>
+              <label>Invitados <span className="hint">· el primero es el invitado principal · nombre obligatorio</span></label>
               <div className="people">
-                {people.map((p) => (
-                  <div className="prow" key={p.pid}>
-                    <input className="ctrl pname" placeholder="Nombre completo" value={p.name} onChange={(e) => setPerson(p.pid, { name: e.target.value })} required />
-                    <div className="seg" role="group">
-                      <button type="button" className="segbtn" aria-pressed={p.kind === 'adult'} onClick={() => setPerson(p.pid, { kind: 'adult' })}>Adulto</button>
-                      <button type="button" className="segbtn child" aria-pressed={p.kind === 'child'} onClick={() => setPerson(p.pid, { kind: 'child' })}>Infancia</button>
+                {people.map((p, i) => {
+                  const isPrincipal = i === 0
+                  return (
+                    <div className={`prow ${isPrincipal ? 'principal' : ''}`} key={p.pid}>
+                      {isPrincipal && (
+                        <div className="prow-tag">
+                          <IcoUsers style={{ width: 13, height: 13 }} />
+                          Invitado principal
+                          <span className="why">recibe el enlace y el +1 · debe ser adulto</span>
+                        </div>
+                      )}
+                      <input className="ctrl pname" placeholder={isPrincipal ? 'Nombre completo del principal' : 'Nombre completo'} value={p.name} onChange={(e) => setPerson(p.pid, { name: e.target.value })} required />
+                      <div className="seg" role="group">
+                        <button type="button" className="segbtn" aria-pressed={p.kind === 'adult'} onClick={() => setKind(p.pid, 'adult', isPrincipal)}>Adulto</button>
+                        <button
+                          type="button"
+                          className="segbtn child"
+                          aria-pressed={p.kind === 'child'}
+                          disabled={isPrincipal}
+                          title={isPrincipal ? 'El invitado principal debe ser adulto' : undefined}
+                          onClick={() => setKind(p.pid, 'child', isPrincipal)}
+                        >Infancia</button>
+                      </div>
+                      <button type="button" className="prow-x" title="Quitar" disabled={people.length <= 1} onClick={() => removePerson(p.pid)}><IcoX /></button>
                     </div>
-                    <button type="button" className="prow-x" title="Quitar" disabled={people.length <= 1} onClick={() => removePerson(p.pid)}><IcoX /></button>
-                  </div>
-                ))}
+                  )
+                })}
               </div>
               <button type="button" className="addperson" onClick={addPerson}><IcoPlus />Añadir persona</button>
+            </div>
+            <div className="field">
+              <div className="lbl-row">
+                <label htmlFor="fMsg">Mensaje personalizado <span className="hint">· opcional</span></label>
+                <span className="count">{message.length}/{MSG_MAX}</span>
+              </div>
+              <textarea
+                className="ctrl" id="fMsg" value={message} maxLength={MSG_MAX}
+                onChange={(e) => setMessage(e.target.value.slice(0, MSG_MAX))}
+                placeholder="Ej. Tía Norma, no sabes la ilusión que nos hace que estés ahí ese día."
+              />
+              <span className="hint">
+                Aparecerá en la invitación de este grupo justo después de confirmar,
+                bajo el mensaje «¡Ahí estaremos!». Solo lo verán si <b>alguien del grupo dice que sí</b>;
+                si todos declinan no se muestra. Máximo {MSG_MAX} caracteres (2-3 líneas).
+              </span>
+              {message.trim() && (
+                <div className="msg-preview">
+                  <div className="pk">Vista previa · tras confirmar asistencia</div>
+                  <div className="pt">«{message.trim()}»</div>
+                </div>
+              )}
             </div>
             <div className="capacity">
               <IcoUsers />
               <span><b>{people.length}</b> persona(s) · <b>{adults}</b> adulto(s) · <b>{children}</b> infancia(s)</span>
             </div>
-            <button type="submit" className="btn btn-primary submit" disabled={busy}><IcoLink />{busy ? 'Creando…' : 'Crear y generar enlace'}</button>
+            <button type="submit" className="btn btn-primary submit" disabled={busy}>
+              {busy ? <CoinSpinner size={20} decorative /> : <IcoLink />}
+              {busy ? 'Creando enlace…' : 'Crear y generar enlace'}
+            </button>
           </div>
         </form>
         {result && (
