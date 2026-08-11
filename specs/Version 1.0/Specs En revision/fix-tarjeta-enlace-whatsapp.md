@@ -3,9 +3,10 @@
 **Worktree:** main
 **Fecha:** 2026-08-11
 **Tipo:** fix
-**Estado:** en iteración
+**Estado:** codeada / en depuración
 **Plantilla:** v1
 **Origen:** petición directa (captura `specs/screen/image.png`) · roadmap Fase 7 — «SEO/social: `<title>`, meta y tarjeta al compartir el enlace»
+**Rama:** fix/tarjeta-enlace-whatsapp @ 900ca0b — sale de `main`, no de `develop`: `develop` está 18 commits atrás y no contiene el código afectado
 
 ---
 
@@ -44,11 +45,12 @@
 
 - [ ] Pegar un enlace de invitación en WhatsApp (móvil y Web) y ver la bajada
       **«Abre tu invitación: nos casamos y queremos que estés ahí.»**, sin la
-      palabra *donde*.
-- [ ] `curl` / ver-fuente de `https://aleycarmen.site` devuelve la nueva
-      `<meta name="description">` y las `og:*` con ese texto.
-- [ ] El hero del sitio muestra un solo punto final.
-- [ ] `npm run build` compila y el título de la pestaña sigue siendo
+      palabra *donde*. — pendiente de despliegue.
+- [x] El HTML generado devuelve la nueva `<meta name="description">` y las `og:*`
+      con ese texto (`og:title`, `og:description`, `og:url`, `og:site_name`,
+      `og:locale`, `og:type`). Verificado sobre el build local.
+- [x] El hero del sitio muestra un solo punto final.
+- [x] `npm run build` compila y el título de la pestaña sigue siendo
       `Alejandro & Carmen · 07.11.2026`.
 - [ ] Validado en producción (Hostinger), no solo en local: WhatsApp cachea la
       vista previa, así que se comprueba con un enlace no compartido antes.
@@ -61,3 +63,6 @@
 - El template de mensaje para compartir por WhatsApp no entra aquí (un fix no
   trae mejoras de paso): va en
   [`feat-compartir-enlace-whatsapp.md`](feat-compartir-enlace-whatsapp.md).
+
+nota:
+Se sigue mostrando el mensaje mal redactado ![[Pasted image 20260811142912.png]]

@@ -1,0 +1,1 @@
+1. Quitar  la palabra "padrino" de la invitacion, solo dejar el sobre dorado. Poner en su lugar  Asitente de Honor.  Cambia este copy para todo el site, Usemos invitado de honor en lugar de padrinos. 

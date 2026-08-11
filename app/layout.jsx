@@ -1,8 +1,21 @@
 import './globals.css'
 
+const SITE_TITLE = 'Alejandro & Carmen · 07.11.2026'
+const SITE_DESCRIPTION = 'Abre tu invitación: nos casamos y queremos que estés ahí.'
+const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'https://aleycarmen.site').replace(/\/$/, '')
+
 export const metadata = {
-  title: 'Alejandro & Carmen · 07.11.2026',
-  description: 'Nos casamos donde y queremos que estés ahí.',
+  metadataBase: new URL(SITE_URL),
+  title: SITE_TITLE,
+  description: SITE_DESCRIPTION,
+  openGraph: {
+    type: 'website',
+    locale: 'es_MX',
+    url: SITE_URL,
+    siteName: SITE_TITLE,
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+  },
 }
 
 export const viewport = {

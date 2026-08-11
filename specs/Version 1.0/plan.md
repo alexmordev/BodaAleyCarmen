@@ -15,7 +15,7 @@
 | [`fix-tarjeta-enlace-whatsapp.md`](fix-tarjeta-enlace-whatsapp.md) | fix | codeada / en depuración | — |
 | [`feat-compartir-enlace-whatsapp.md`](feat-compartir-enlace-whatsapp.md) | feat | codeada / en depuración | — |
 | [`Animacion del gato.md`](Animacion%20del%20gato.md) | feat | documentación | — |
-| [`2026-07-22-rsvp-opcional-por-grupo/errores.md`](2026-07-22-rsvp-opcional-por-grupo/errores.md) | fix | documentación | — |
+| [`2026-07-22-rsvp-opcional-por-grupo/errores.md`](errores.md) | fix | documentación | — |
 
 Estados: `pendiente` · `en iteración` · `lista para codear` ·
 `codeada / en depuración` · `documentación` · `cancelada`
