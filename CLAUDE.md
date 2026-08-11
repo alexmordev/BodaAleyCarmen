@@ -89,9 +89,17 @@ Las sesiones de Claude Code se abren siempre en esta carpeta raíz
 Este repo es **uno solo**, con worktrees paralelos:
 
 - **`main`** — la raíz `websiteBoda/` (repo principal, `.git` como carpeta).
-- **worktrees anidados** — carpetas de primer nivel con `.git` como archivo
-  (p. ej. `firstTree/`). Están en `.gitignore`, así que no se commitean dentro
-  del padre.
+- **worktrees anidados** — carpetas de primer nivel con `.git` como archivo.
+  Están en `.gitignore`, así que no se commitean dentro del padre.
+
+Worktrees registrados ahora mismo:
+
+| Carpeta | Tipo | Rama |
+|---|---|---|
+| `websiteBoda/` (raíz) | principal | `main` |
+| `firstTree/` | enlazado | `firstTree` |
+
+Para auditarlos: `.claude\skills\worktree\nuevo-worktree.ps1 -Auditar`.
 
 **Antes de tocar código, lee la spec de la tarea (`specs/...`).** La spec declara
 explícitamente en qué worktree se trabaja, con un campo en su encabezado:
