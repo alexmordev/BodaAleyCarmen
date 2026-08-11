@@ -63,3 +63,6 @@
 - El template de mensaje para compartir por WhatsApp no entra aquí (un fix no
   trae mejoras de paso): va en
   [`feat-compartir-enlace-whatsapp.md`](feat-compartir-enlace-whatsapp.md).
+
+nota:
+Se sigue mostrando el mensaje mal redactado ![[Pasted image 20260811142912.png]]
