@@ -19,7 +19,7 @@ Estados: `pendiente` · `en iteración` · `lista para codear` ·
 `codeada / en depuración` · `documentación` · `cancelada`
 
 La fila `pendiente` nace de la nota
-[`Feat improving list of acceses-.md`](Feat%20improving%20list%20of%20acceses-.md)
+[`Feat improving list of acceses-.md`](Feat%20improving%20list%20of%20acceses-%20Mesas%20-%20Tabla%20invitados..md)
 (paginar los últimos accesos y añadir buscador); la spec aún no está escrita.
 Las dos últimas filas son specs anteriores a la plantilla v1; se listan para que
 el inventario esté completo y no se reescriben.
