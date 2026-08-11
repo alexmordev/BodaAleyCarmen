@@ -67,15 +67,17 @@ Cada uno deja el producto utilizable de punta a punta; se demuestran en orden.
 
 ## 5. Validación
 
-- [ ] El mensaje que llega al chat contiene el nombre del invitado y su enlace
-      con el token correcto (`?i=<uuid>`), y ese enlace abre su invitación.
-- [ ] Los acentos y la `ñ` llegan bien (el texto va con `encodeURIComponent`).
+- [x] El mensaje que llega al chat contiene el nombre del invitado y su enlace
+      con el token correcto (`?i=<uuid>`). Comprobado sobre `enlaceWhatsApp`: el
+      enlace viaja íntegro dentro del texto codificado.
+- [x] Los acentos y la `ñ` llegan bien (el texto va con `encodeURIComponent`).
+      Comprobado con «Begoña Núñez» → se decodifica sin pérdida.
 - [ ] El botón funciona en móvil (abre la app) y en escritorio (abre WhatsApp Web
-      o la app de escritorio).
-- [ ] *Copiar enlace* sigue copiando **solo la URL**, sin el mensaje.
-- [ ] El invitado con `+1` no genera un botón duplicado con enlace distinto: el
-      +1 comparte el enlace de su grupo.
-- [ ] Cambiar el texto del template en `app/data/share.js` cambia el mensaje en
+      o la app de escritorio). — pendiente de prueba en dispositivo real.
+- [x] *Copiar enlace* sigue copiando **solo la URL**, sin el mensaje.
+- [x] El invitado con `+1` no genera un botón duplicado con enlace distinto: el
+      botón no se pinta en las filas `+1`, igual que *Borrar*.
+- [x] Cambiar el texto del template en `app/data/share.js` cambia el mensaje en
       los tres puntos, sin tocar `page.jsx`.
-- [ ] `npm run build` compila y el panel no cambia de layout ni de paleta
-      (el botón reutiliza la clase `mini` existente).
+- [x] `npm run build` compila y el panel no cambia de layout ni de paleta
+      (el botón reutiliza las clases `mini` y `fam-actions` existentes).

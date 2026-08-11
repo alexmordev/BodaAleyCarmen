@@ -354,6 +354,7 @@ export default function NoviosPanel() {
                       <td>
                         <div className="row-actions">
                           <button className="mini" onClick={() => copy(p.link)}><IcoCopy />Enlace</button>
+                          {!p.isPlus && <button className="mini" onClick={() => shareWa(p)}><IcoWa />WhatsApp</button>}
                           {!p.isPlus && <button className="mini danger" onClick={() => askDelete(p)}><IcoTrash />Borrar</button>}
                         </div>
                       </td>
@@ -713,7 +714,13 @@ function NewGuest({ token, onCreated, showToast }) {
       })
       const j = await res.json()
       if (!res.ok) throw new Error(j.error || 'Error')
-      setResult({ name: `${family} · ${isFamily ? 'familia' : 'individual'} · ${people.length} lugar(es)${plus ? ' · +1' : ''}`, link: j.link })
+      // `greet` es a quien saluda el mensaje de WhatsApp: el principal del grupo
+      // (members[0]). Se guarda aparte de `name`, que es el resumen del alta.
+      setResult({
+        name: `${family} · ${isFamily ? 'familia' : 'individual'} · ${people.length} lugar(es)${plus ? ' · +1' : ''}`,
+        greet: members[0]?.name || family,
+        link: j.link,
+      })
       setPlus(false); setMessage(''); setLabel(''); setLabelEdited(false)
       setPeople([{ pid: ++pidSeq, name: '', kind: 'adult', role: 'invitado' }])
       showToast('Invitado creado')
@@ -850,6 +857,13 @@ function NewGuest({ token, onCreated, showToast }) {
             <div className="link">
               <input readOnly value={result.link} />
               <button className="btn btn-ghost" onClick={() => { navigator.clipboard?.writeText(result.link); showToast('Enlace copiado') }}><IcoCopy />Copiar</button>
+            </div>
+            <div className="fam-actions">
+              <button
+                type="button"
+                className="mini"
+                onClick={() => window.open(enlaceWhatsApp({ nombre: result.greet, link: result.link }), '_blank', 'noopener,noreferrer')}
+              ><IcoWa />Compartir por WhatsApp</button>
             </div>
           </div>
         )}
