@@ -11,18 +11,27 @@
 | Spec | Tipo | Estado | Desvío |
 |---|---|---|---|
 | [`fix-alta-invitado-campos-duplicados.md`](fix-alta-invitado-campos-duplicados.md) | fix | codeada / en depuración | sí |
-| `feat-accesos-paginados-con-buscador.md` | feat | pendiente | — |
+| [`feat-panel-novios-accesos-sidebar-mesas.md`](feat-panel-novios-accesos-sidebar-mesas.md) | feat | en iteración | sí |
+| [`fix-tarjeta-enlace-whatsapp.md`](fix-tarjeta-enlace-whatsapp.md) | fix | en iteración | — |
+| [`feat-compartir-enlace-whatsapp.md`](feat-compartir-enlace-whatsapp.md) | feat | en iteración | — |
 | [`Animacion del gato.md`](Animacion%20del%20gato.md) | feat | documentación | — |
 | [`2026-07-22-rsvp-opcional-por-grupo/errores.md`](2026-07-22-rsvp-opcional-por-grupo/errores.md) | fix | documentación | — |
 
 Estados: `pendiente` · `en iteración` · `lista para codear` ·
 `codeada / en depuración` · `documentación` · `cancelada`
 
-La fila `pendiente` nace de la nota
-[`Feat improving list of acceses-.md`](Feat%20improving%20list%20of%20acceses-%20Mesas%20-%20Tabla%20invitados..md)
-(paginar los últimos accesos y añadir buscador); la spec aún no está escrita.
-Las dos últimas filas son specs anteriores a la plantilla v1; se listan para que
-el inventario esté completo y no se reescriben.
+`feat-panel-novios-accesos-sidebar-mesas.md` nace de la nota
+[`Feat improving list of acceses- Mesas - Tabla invitados..md`](Feat%20improving%20list%20of%20acceses-%20Mesas%20-%20Tabla%20invitados..md),
+ya consumida por la spec. Las dos filas de `Animacion del gato.md` y
+`2026-07-22-rsvp-opcional-por-grupo/errores.md` son specs anteriores a la
+plantilla v1; se listan para que el inventario esté completo y no se reescriben.
+
+`fix-tarjeta-enlace-whatsapp.md` y `feat-compartir-enlace-whatsapp.md` salen de
+la misma petición: el fix corrige el copy de la tarjeta de WhatsApp y la feat
+añade el botón para compartir con el mensaje escrito. Se separan porque un fix no
+lleva mejoras de paso. Ambas adelantan puntos ya escritos en la **Fase 7** del
+roadmap («SEO/social: título, meta y tarjeta al compartir el enlace» y «Compartir
+el enlace final con los invitados»), así que no son desvío.
 
 ## Desvíos
 
@@ -31,3 +40,6 @@ el inventario esté completo y no se reescriben.
   Fase 7 es del sitio, no del panel) · el formulario de alta es la herramienta con
   la que se dan de alta todos los invitados: teclear el nombre dos veces provoca
   etiquetas incoherentes en el sobre · aprobado 2026-08-10
+- **`feat-panel-novios-accesos-sidebar-mesas.md`** — mismo caso: ninguna fase
+  contempla pulir el panel · el log de accesos crece sin paginar y las mesas se
+  acomodan desde el móvil, donde la tabla actual no cabe · aprobado 2026-08-10
