@@ -21,9 +21,14 @@ Thumbs.db
 # Worktrees anidados
 /firstTree/
 
+# Estado local de los hooks de Claude (por sesión, no va al repo)
+.claude/worktree-locks/
+.claude/spec-locks/
+
 # Herramientas locales / notas (no van al repo)
 .agents/
-Spec/
+# Anclado a la raíz: sin la barra inicial también ignoraba .claude/skills/spec/
+/Spec/
 skills-lock.json
 IMAGENES-PENDIENTES.md
 

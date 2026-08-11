@@ -1,0 +1,1 @@
+Cuando sale la lista de ultimos accesos. Solo quiero ver los ultimos 10 y paginar el resto. También pon un buscador para buscar a alguien en particular.

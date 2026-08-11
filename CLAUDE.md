@@ -81,28 +81,94 @@ repo, ejecuta `npm install` + `npm run build` y arranca la app con
 2. **Build command:** `npm run build` · **Start command:** `npm run start`.
 3. Node 24. La app escucha el puerto que Hostinger inyecte (`$PORT`).
 
-## Aislamiento entre worktrees
+## Regla principal: la spec sella el worktree
 
-El repo tiene dos worktrees de git activos:
+Las sesiones de Claude Code se abren siempre en esta carpeta raíz
+(`websiteBoda`), nunca dentro de un worktree anidado.
 
-- **Padre:** `website/` (rama `main`)
-- **Hijo:** `website/firstTree/` (rama `firstTree`) — una carpeta por debajo del padre
+Este repo es **uno solo**, con worktrees paralelos:
 
-Reglas (aplican a la sesión de Claude que se abra en **cualquiera** de los dos):
+- **`main`** — la raíz `websiteBoda/` (repo principal, `.git` como carpeta).
+- **worktrees anidados** — carpetas de primer nivel con `.git` como archivo
+  (p. ej. `firstTree/`). Están en `.gitignore`, así que no se commitean dentro
+  del padre.
 
-1. **Trabaja solo en tu propio worktree.** Todo cambio de código, config, assets o
-   documentación que se pida se aplica en el árbol donde está abierta la sesión.
-   Nunca editar, mover ni borrar archivos del otro worktree, aunque sean
-   accesibles por ruta relativa (`../` desde el hijo, `firstTree/` desde el padre).
-2. **Lectura sí, escritura no.** Está permitido leer el otro árbol para consultar
-   o comparar. Está prohibido escribir en él, y también ejecutar ahí comandos que
-   modifiquen estado (`git checkout`, `npm install`, builds, scripts).
-3. **Excepción: las specs son compartidas.** El contenido de `Spec/` es común a
-   ambos árboles. Aun así, se edita **en el árbol actual** y se propaga por git
-   (commit + merge), nunca escribiendo directamente en la carpeta `Spec/` del otro
-   worktree.
-4. **Si una petición exige tocar el otro árbol**, no hacerlo: avisar al usuario y
+**Antes de tocar código, lee la spec de la tarea (`specs/...`).** La spec declara
+explícitamente en qué worktree se trabaja, con un campo en su encabezado:
+
+```
+**Worktree:** main
+```
+o
+```
+**Worktree:** firstTree
+```
+
+Ese campo es la fuente de verdad de dónde se trabaja — no lo primero que se toque
+por accidente. Si una spec no lo tiene, complétalo (preguntando al usuario si no
+es obvio) antes de empezar a editar código.
+
+Carpetas compartidas entre worktrees (no requieren declarar worktree):
+`specs/`, `specsBoda/`, `.claude/`.
+
+Reglas de convivencia:
+
+1. **Trabaja solo en tu propio worktree.** Nunca editar, mover ni borrar archivos
+   del otro árbol, aunque sean accesibles por ruta relativa.
+2. **Lectura sí, escritura no.** Leer el otro árbol para comparar está permitido;
+   escribir en él o ejecutar ahí comandos que cambien estado (`git checkout`,
+   `npm install`, builds) no.
+3. **Si una petición exige tocar el otro árbol**, no hacerlo: avisar al usuario y
    pedir que abra una sesión de Claude en ese worktree.
+
+## Regla técnica complementaria: worktree-guard
+
+El hook `.claude/hooks/worktree-guard.ps1` refuerza la regla de arriba a nivel de
+herramienta, independientemente de si se sigue el proceso:
+
+- La primera vez que la sesión toca un worktree queda **fijada** a él para el
+  resto de la sesión; tocar el otro después se bloquea.
+- Bloquea que un solo comando toque la raíz y un worktree anidado a la vez.
+- No bloquea nada dentro de las carpetas compartidas.
+
+Es una red de seguridad, no un sustituto de la spec.
+
+**Limitación conocida:** el hook detecta rutas por texto en los comandos de
+PowerShell y rutas absolutas en Edit/Write. Un `cd firstTree` seguido de comandos
+con rutas relativas no se detecta. No depender de esto como única protección.
+
+## Cómo se escriben las specs: `/spec`
+
+Las specs no se escriben a mano: las escribe la skill `/spec`
+(`.claude/skills/spec/`), que pregunta el tipo, exige el `Worktree`, aplica una
+plantilla cerrada y registra la spec en el plan general de su versión.
+
+- Tipos: `feat`, `fix`, `refactor`, `constitution/MVP`.
+- Rutas: `specs/Version<N>/<tipo>-<slug>.md`, transversales en `specs/Cross/`,
+  y `specs/{mission,tech-stack,roadmap}.md` para la constitution.
+- Estados en el encabezado: `en iteración` → `lista para codear` →
+  `codeada / en depuración` → `documentación`.
+- Iteración: el usuario deja notas inline en la spec y `/spec revisar` las
+  aplica, resume los cambios y los marca con `[vN]`; `/spec aprobar` limpia los
+  marcadores y crea la rama (desde `develop` salvo que la spec diga otra cosa).
+- Ramas y commits se automatizan; **los PRs los abre y mergea el usuario**.
+- `/spec drop` descarta lo codeado hasta el sha de arranque de la rama, con
+  confirmación escrita.
+
+El hook `.claude/hooks/spec-guard.ps1` **advierte** (no bloquea) si se crea un
+`.md` nuevo en `specs/` sin haber pasado por la skill.
+
+## Worktrees nuevos: `/worktree`
+
+La skill `/worktree` (`.claude/skills/worktree/`) crea worktrees anidados y los
+inscribe (CLAUDE.md, `.gitignore`, `.env`, `npm install`). Usa el script
+`nuevo-worktree.ps1`, que vive en `.claude/` a propósito: crear un worktree
+implica nombrar raíz y destino en el mismo comando, y eso `worktree-guard` lo
+bloquea. La excepción está acotada a esa operación estructural; editar código
+entre worktrees sigue prohibido.
+
+`nuevo-worktree.ps1 -Auditar` lista los worktrees, su rama, si están sucios y qué
+les falta para estar inscritos.
 
 ## Convenciones
 

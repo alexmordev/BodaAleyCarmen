@@ -52,6 +52,14 @@ GET {{baseUrl}}/api/party?i={{guestToken}}
 > **`rsvpRequired`**: `false` para roles exentos (`novios`, `proveedor`) — no ven el
 > formulario de RSVP ni cuentan en las estadísticas. `true` para el resto
 > (invitados, padrinos/damas de honor). Se deriva del rol.
+>
+> **`groupKind` / `isGroup`**: tipo de invitación. `individual` = una sola persona
+> (aunque tenga `allowPlusOne`) → el sitio habla en singular («…sin ti»);
+> `familia` = dos o más personas → plural («…sin ustedes»). Lo deriva el servidor
+> del número de miembros al dar de alta el grupo, no se manda desde el panel.
+>
+> **`hasPadrinos`**: `true` si el grupo es de rol `padrinos` **o** si alguna de sus
+> personas lo es (`guests[].role`). Es lo que enciende el sobre dorado.
 
 **Ejemplo (curl)**
 
@@ -67,6 +75,9 @@ curl "{{baseUrl}}/api/party?i={{guestToken}}"
     "id": "guest-uuid",
     "family": "Familia Morales",
     "role": "invitado",
+    "groupKind": "familia",
+    "isGroup": true,
+    "hasPadrinos": false,
     "rsvpRequired": true,
     "allowPlusOne": true,
     "confirmed": false,
@@ -78,6 +89,7 @@ curl "{{baseUrl}}/api/party?i={{guestToken}}"
         "principal": true,
         "editable": false,
         "type": "adulto",
+        "role": "padrinos",
         "attending": null,
         "diet": ""
       }
@@ -250,6 +262,7 @@ GET {{baseUrl}}/api/admin/guests?token={{noviosToken}}
     {
       "id": "guest-uuid",
       "family": "Familia Morales",
+      "group_kind": "familia",
       "token": "a1b2c3d4-...",
       "role": "invitado",
       "allow_plus_one": 1,
@@ -265,6 +278,7 @@ GET {{baseUrl}}/api/admin/guests?token={{noviosToken}}
           "guest_id": "guest-uuid",
           "name": "Alejandro",
           "type": "adulto",
+          "role": "padrinos",
           "is_principal": 1,
           "attending": 1,
           "diet": "",
@@ -303,23 +317,28 @@ Content-Type: application/json
   "seatsAdults": 2,
   "seatsChildren": 0,
   "members": [
-    { "name": "Juan", "type": "adulto", "principal": true, "editable": false, "allowPlusOne": false },
-    { "name": "Ana", "type": "adulto", "principal": false, "editable": false },
+    { "name": "Juan", "type": "adulto", "role": "padrinos", "principal": true, "editable": false, "allowPlusOne": false },
+    { "name": "Ana", "type": "adulto", "role": "invitado", "principal": false, "editable": false },
     { "name": null, "type": "menor", "editable": true }
   ]
 }
 ```
 
+> El tipo de invitación (`group_kind`) **no se manda**: lo deriva el servidor del
+> número de `members` — 1 persona (aunque tenga `allowPlusOne`) → `individual`;
+> 2 o más → `familia`.
+
 | Campo | Tipo | Requerido | Default | Notas |
 |---|---|---|---|---|
-| `family` | string | sí | — | Etiqueta del grupo. |
-| `role` | string | no | `invitado` | Nombre de rol existente (`invitado`, `novios`, ...). |
+| `family` | string | sí | — | Etiqueta del grupo: el nombre de la persona si es individual, «Familia X» si es familiar. |
+| `role` | string | no | `invitado` | Rol de la **invitación**: gobierna la exención de RSVP (`novios`, `proveedor`). |
 | `allowPlusOne` | bool | no | `false` | Habilita el +1 del grupo. |
 | `seatsAdults` | number | no | `0` | Lugares para adultos (0 = sin límite). |
 | `seatsChildren` | number | no | `0` | Lugares para menores (0 = sin límite). |
 | `members` | array | no | `[]` | Miembros del grupo. |
 | `members[].name` | string\|null | no | `null` | Nombre; `null` si el invitado lo rellenará. |
 | `members[].type` | string | no | `adulto` | `adulto` o `menor`. |
+| `members[].role` | string | no | rol del grupo | Rol de **esa persona**. Un grupo puede mezclar (dos `padrinos` y el resto `invitado`). Si alguien es `padrinos`, el grupo abre con sobre dorado. |
 | `members[].principal` | bool | no | `false` | Miembro principal (cuelga el +1). |
 | `members[].editable` | bool | no | `false` | Permite editar el nombre en el RSVP. |
 | `members[].allowPlusOne` | bool | no | `false` | +1 a nivel miembro. |

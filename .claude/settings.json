@@ -1,0 +1,42 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Write|Edit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "powershell -NoProfile -ExecutionPolicy Bypass -File \"C:\\Users\\AlejandroMorales\\mvps\\websiteBoda\\.claude\\hooks\\worktree-guard.ps1\"",
+            "shell": "powershell",
+            "timeout": 15,
+            "statusMessage": "Verificando aislamiento de worktree..."
+          }
+        ]
+      },
+      {
+        "matcher": "PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "powershell -NoProfile -ExecutionPolicy Bypass -File \"C:\\Users\\AlejandroMorales\\mvps\\websiteBoda\\.claude\\hooks\\worktree-guard.ps1\"",
+            "shell": "powershell",
+            "timeout": 15,
+            "statusMessage": "Verificando aislamiento de worktree..."
+          }
+        ]
+      },
+      {
+        "matcher": "Write|Edit|Skill",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "powershell -NoProfile -ExecutionPolicy Bypass -File \"C:\\Users\\AlejandroMorales\\mvps\\websiteBoda\\.claude\\hooks\\spec-guard.ps1\"",
+            "shell": "powershell",
+            "timeout": 15,
+            "statusMessage": "Verificando specs..."
+          }
+        ]
+      }
+    ]
+  }
+}
