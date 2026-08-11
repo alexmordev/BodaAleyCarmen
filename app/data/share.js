@@ -10,7 +10,7 @@ export const FECHA_BODA = 'sábado 7 de noviembre de 2026'
 // anillo 💍 (U+1F48D) es de plano astral —4 bytes, par suplente en UTF-16— y
 // llegaba al chat convertido en «?». Candidatos seguros si se quiere cambiar:
 // ✨ U+2728 · ❤ U+2764 · ⛪ U+26EA · ♥ U+2665.
-const EMOJI = '✨'
+const EMOJI = ''
 
 // Dia de la boda como fecha de calendario (mes 0-indexado). Mismo dia que
 // WEDDING_TARGET en app/WeddingApp.jsx, sin hora: aqui solo se cuentan dias.
