@@ -196,8 +196,12 @@ export default function NoviosPanel() {
 
   // Abre WhatsApp con el mensaje ya escrito; el usuario elige el contacto y
   // pulsa enviar. No enviamos nada por nuestra cuenta.
+  // El enlace es del grupo entero: en una invitación familiar el mensaje saluda
+  // a la familia (y habla en plural), no a la persona de la fila que se pulsó.
   const shareWa = (p) => {
-    window.open(enlaceWhatsApp({ nombre: p.name, link: p.link }), '_blank', 'noopener,noreferrer')
+    const esFamilia = p.groupKind === 'familia'
+    const nombre = esFamilia ? p.group : p.name
+    window.open(enlaceWhatsApp({ nombre, link: p.link, esFamilia }), '_blank', 'noopener,noreferrer')
   }
 
   const seat = async (memberId, tableId) => {
@@ -714,11 +718,13 @@ function NewGuest({ token, onCreated, showToast }) {
       })
       const j = await res.json()
       if (!res.ok) throw new Error(j.error || 'Error')
-      // `greet` es a quien saluda el mensaje de WhatsApp: el principal del grupo
-      // (members[0]). Se guarda aparte de `name`, que es el resumen del alta.
+      // `greet` es a quien saluda el mensaje de WhatsApp: la etiqueta de la
+      // familia si la invitación es familiar, y el principal si es individual.
+      // Se guarda aparte de `name`, que es el resumen del alta.
       setResult({
         name: `${family} · ${isFamily ? 'familia' : 'individual'} · ${people.length} lugar(es)${plus ? ' · +1' : ''}`,
-        greet: members[0]?.name || family,
+        greet: isFamily ? family : (members[0]?.name || family),
+        esFamilia: isFamily,
         link: j.link,
       })
       setPlus(false); setMessage(''); setLabel(''); setLabelEdited(false)
@@ -862,7 +868,7 @@ function NewGuest({ token, onCreated, showToast }) {
               <button
                 type="button"
                 className="mini"
-                onClick={() => window.open(enlaceWhatsApp({ nombre: result.greet, link: result.link }), '_blank', 'noopener,noreferrer')}
+                onClick={() => window.open(enlaceWhatsApp({ nombre: result.greet, link: result.link, esFamilia: result.esFamilia }), '_blank', 'noopener,noreferrer')}
               ><IcoWa />Compartir por WhatsApp</button>
             </div>
           </div>
