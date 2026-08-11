@@ -12,8 +12,8 @@
 |---|---|---|---|
 | [`fix-alta-invitado-campos-duplicados.md`](fix-alta-invitado-campos-duplicados.md) | fix | codeada / en depuración | sí |
 | [`feat-panel-novios-accesos-sidebar-mesas.md`](feat-panel-novios-accesos-sidebar-mesas.md) | feat | en iteración | sí |
-| [`fix-tarjeta-enlace-whatsapp.md`](fix-tarjeta-enlace-whatsapp.md) | fix | en iteración | — |
-| [`feat-compartir-enlace-whatsapp.md`](feat-compartir-enlace-whatsapp.md) | feat | en iteración | — |
+| [`fix-tarjeta-enlace-whatsapp.md`](fix-tarjeta-enlace-whatsapp.md) | fix | codeada / en depuración | — |
+| [`feat-compartir-enlace-whatsapp.md`](feat-compartir-enlace-whatsapp.md) | feat | codeada / en depuración | — |
 | [`Animacion del gato.md`](Animacion%20del%20gato.md) | feat | documentación | — |
 | [`2026-07-22-rsvp-opcional-por-grupo/errores.md`](2026-07-22-rsvp-opcional-por-grupo/errores.md) | fix | documentación | — |
 
@@ -31,7 +31,9 @@ la misma petición: el fix corrige el copy de la tarjeta de WhatsApp y la feat
 añade el botón para compartir con el mensaje escrito. Se separan porque un fix no
 lleva mejoras de paso. Ambas adelantan puntos ya escritos en la **Fase 7** del
 roadmap («SEO/social: título, meta y tarjeta al compartir el enlace» y «Compartir
-el enlace final con los invitados»), así que no son desvío.
+el enlace final con los invitados»), así que no son desvío. Sus ramas
+(`fix/tarjeta-enlace-whatsapp`, `feat/compartir-enlace-whatsapp`) salen de `main`
+y no de `develop`, que está 18 commits atrás y no contiene el código afectado.
 
 ## Desvíos
 
