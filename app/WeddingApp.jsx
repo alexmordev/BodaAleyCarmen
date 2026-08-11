@@ -292,7 +292,7 @@ function Hero() {
     <section className="hero" id="inicio" data-screen-label="Portada">
       <div className="eyebrow reveal">Sábado · 7 de noviembre 2026 · 17:30</div>
       <h1 className="reveal">Alejandro<br /><em>&amp;</em> Carmen</h1>
-      <p className="sub reveal">Nos casamos y queremos que estés ahí..</p>
+      <p className="sub reveal">Nos casamos y queremos que estés ahí.</p>
       <div className="heroimg reveal">
         <picture>
           <source media="(max-width: 767.98px)" srcSet={imgSillonMovil} />
