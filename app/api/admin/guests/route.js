@@ -6,7 +6,12 @@
 //
 // Body del POST:
 //   { family, role?, allowPlusOne?, seatsAdults?, seatsChildren?, message?,
-//     members: [{ name?, editable?, type?, principal?, allowPlusOne? }] }
+//     members: [{ name?, editable?, type?, role?, principal?, allowPlusOne? }] }
+//
+// `role` del grupo = rol de la invitacion (gobierna la exencion de RSVP);
+// `members[].role` = rol de cada persona (un grupo puede mezclar padrinos e
+// invitados). El tipo de invitacion (individual / familia) NO se manda: lo
+// deriva el servidor del numero de personas (ver groupKindFor en lib/repo.js).
 import { NextResponse } from 'next/server'
 import { requireNovios } from '@/lib/admin'
 import { guestsWithMembers, createGuest, deleteGuestMember } from '@/lib/repo'

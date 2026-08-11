@@ -173,6 +173,8 @@ select.ctrl{appearance:none; background-image:url("data:image/svg+xml,%3Csvg xml
 .people{display:flex; flex-direction:column; gap:9px;}
 .prow{display:flex; flex-wrap:wrap; gap:8px; align-items:center;}
 .prow .pname{flex:1 1 150px; padding:11px 12px;}
+/* rol por persona: un grupo puede llevar padrinos e invitados a la vez */
+.prow .prole{flex:0 1 148px; width:auto; padding:11px 12px; font-size:12px;}
 .seg{display:inline-flex; border:1px solid var(--line); border-radius:10px; overflow:hidden; background:var(--ivory); flex:0 0 auto;}
 .seg .segbtn{font-family:'JetBrains Mono',monospace; font-size:9px; letter-spacing:.07em; text-transform:uppercase; padding:11px 13px; color:var(--ink-soft); transition:.15s; white-space:nowrap;}
 .seg .segbtn + .segbtn{border-left:1px solid var(--line);}
@@ -195,6 +197,7 @@ select.ctrl{appearance:none; background-image:url("data:image/svg+xml,%3Csvg xml
 /* mensaje personalizado del grupo */
 .field .count{margin-left:auto; font-family:'JetBrains Mono',monospace; font-size:9.5px; color:var(--muted); letter-spacing:.06em;}
 .field .lbl-row{display:flex; align-items:baseline; gap:8px;}
+.field .lbl-row .kbadge{margin-left:auto;}
 .msg-preview{margin-top:8px; border:1px dashed var(--line); border-radius:11px; padding:12px 14px; background:var(--ivory);}
 .msg-preview .pk{font-family:'JetBrains Mono',monospace; font-size:8.5px; letter-spacing:.13em; text-transform:uppercase; color:var(--muted);}
 .msg-preview .pt{font-family:'Cormorant Garamond',serif; font-style:italic; font-size:17px; line-height:1.35; color:var(--ink); margin-top:6px;}
@@ -202,6 +205,8 @@ select.ctrl{appearance:none; background-image:url("data:image/svg+xml,%3Csvg xml
 .kbadge{font-family:'JetBrains Mono',monospace; font-size:8px; letter-spacing:.08em; text-transform:uppercase; padding:2px 6px; border-radius:10px; flex:0 0 auto;}
 .kbadge.adult{background:var(--lila-wash); color:var(--lila-deep);}
 .kbadge.child{background:var(--warn-tint); color:#9a7325;}
+/* Tipo de invitación (individual / familia): dato neutro, no compite con el rol. */
+.kbadge.kind{background:var(--line-soft); color:var(--muted);}
 
 /* ---------- MESAS ---------- */
 .mesas{display:grid; grid-template-columns:1fr; gap:12px; padding:4px 20px 20px;}

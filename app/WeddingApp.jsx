@@ -110,7 +110,9 @@ function goldBurst(openerEl, envEl, canvas) {
 // sello A&C).
 // `name` / `roleLabel` / `letterHi` permiten fijar los textos desde el rol del
 // grupo en vez de leerlos de window/URL (caso novios: "Novia · Carmen").
-function Opener({ padrinos = false, name = null, roleLabel = null, letterHi = null }) {
+// `isGroup`: la invitación es de una familia -> el sobre habla en plural
+// ("queremos que estén ahí"); si es individual, en singular ("que estés ahí").
+function Opener({ padrinos = false, isGroup = false, name = null, roleLabel = null, letterHi = null }) {
   const [guest] = useState(() => name || getGuestName())
   const [role] = useState(() => roleLabel || getGuestRole())
   const [go, setGo] = useState(false)      // solapa/carta en movimiento
@@ -163,7 +165,7 @@ function Opener({ padrinos = false, name = null, roleLabel = null, letterHi = nu
               <div className="date">Sábado 7 de noviembre 2026</div>
               <span className="roletag">{role}</span>
               <h3>Alejandro <em>&amp;</em> Carmen</h3>
-              <p className="hi">{letterHi || <>Querido <b>{guest}</b>,<br />queremos que camines este día a nuestro lado.</>}</p>
+              <p className="hi">{letterHi || <>Con mucho cariño, <b>{guest}</b>,<br />queremos que {isGroup ? 'caminen' : 'camines'} este día a nuestro lado.</>}</p>
             </div>
             <div className="env-addr">
               <div className="to">{role}</div>
@@ -208,7 +210,7 @@ function Opener({ padrinos = false, name = null, roleLabel = null, letterHi = nu
           <div className="letter">
             <div className="date">Sábado 7 de noviembre 2026</div>
             <h3>Alejandro <em>&amp;</em> Carmen</h3>
-            <p className="hi">Con mucho cariño,<br /><b>{guest}</b>,<br />queremos que estés ahí.</p>
+            <p className="hi">Con mucho cariño,<br /><b>{guest}</b>,<br />queremos que {isGroup ? 'estén' : 'estés'} ahí.</p>
           </div>
           <div className="env-front"></div>
           <div className="env-addr">
@@ -576,6 +578,9 @@ const DIET_OPTIONS = [
 // haya backend, se deriva un grupo mínimo del nombre del invitado.
 //   party = {
 //     family: 'Familia Curiel-Ramírez',   // descripción del enlace
+//     groupKind: 'familia',                // 'familia' (plural) | 'individual'
+//     isGroup: true,                       // atajo de groupKind === 'familia'
+//     hasPadrinos: false,                  // alguien del grupo es padrino/madrina
 //     allowPlusOne: false,                 // ¿pueden llevar +1?
 //     guests: [
 //       { id, name, principal?, editable? } // editable => nombre a llenar en el form
@@ -591,6 +596,8 @@ function getParty() {
   const guest = getGuestName()
   return {
     family: guest,
+    groupKind: 'individual',             // una sola persona -> copy en singular
+    isGroup: false,
     allowPlusOne: false,
     seats: { adults: 0, children: 0 },   // 0 = sin límite declarado
     guests: [{ id: 'p', name: guest, principal: true, type: 'adulto' }],
@@ -679,7 +686,9 @@ function GuestRow({ guest, value, onChange, onReact, flag }) {
 
 // Mensaje de agradecimiento tras confirmar (o al volver con el grupo ya
 // confirmado). `show` dispara la animación de entrada.
-function ThankYou({ show, declined, groupNote }) {
+// `grupo`: la invitación es familiar -> plural ("Los vamos a extrañar"); si es
+// individual, singular ("Te vamos a extrañar").
+function ThankYou({ show, declined, groupNote, grupo = false }) {
   return (
     <div className={`confirmed ${show ? 'show' : ''} ${!declined && groupNote ? 'with-note' : ''}`}>
       <div className="seal-ok">
@@ -687,7 +696,7 @@ function ThankYou({ show, declined, groupNote }) {
       </div>
       {declined ? (
         <>
-          <p className="msg">Gracias por <em>avisarnos</em>.<br />Los vamos a extrañar.</p>
+          <p className="msg">Gracias por <em>avisarnos</em>.<br />{grupo ? 'Los' : 'Te'} vamos a extrañar.</p>
           <p className="msg-sub">Con cariño, Alejandro &amp; Carmen</p>
         </>
       ) : (
@@ -708,6 +717,10 @@ function ThankYou({ show, declined, groupNote }) {
 
 function Rsvp() {
   const [party] = useState(getParty)
+  // Tipo de invitación: familia -> plural ("sin ustedes"), individual ->
+  // singular ("sin ti"). Lo decide el backend (guests.group_kind) según cuántas
+  // personas lleva la invitación; el +1 no convierte a un individuo en familia.
+  const grupo = !!party.isGroup
   // Mensaje personalizado del grupo (opcional). Se muestra al confirmar que sí.
   const groupNote = (party.message || '').trim()
   const [resp, setResp] = useState(() => initResponses(party))
@@ -875,9 +888,9 @@ function Rsvp() {
         <div className="eyebrow reveal" style={{ color: 'var(--lila)', marginBottom: 16 }}>Confirmación</div>
         <h2 className="reveal">{wentYes ? 'Ya están en la lista' : 'Gracias por avisarnos'}</h2>
         <p className="invita reveal">
-          <b>{party.family}</b>, ya recibimos su respuesta. No hace falta confirmar de nuevo.
+          <b>{party.family}</b>, ya recibimos {grupo ? 'su' : 'tu'} respuesta. No hace falta confirmar de nuevo.
         </p>
-        <ThankYou show declined={!wentYes} groupNote={groupNote} />
+        <ThankYou show declined={!wentYes} groupNote={groupNote} grupo={grupo} />
       </section>
     )
   }
@@ -902,11 +915,11 @@ function Rsvp() {
       <div className="eyebrow reveal" style={{ color: 'var(--lila)', marginBottom: 16 }}>Confirmación</div>
       <h2 className="reveal">¿Nos acompañas?</h2>
       <p className="invita reveal">
-        <b>{party.family}, este día no sería lo mismo sin ustedes.</b>
+        <b>{party.family}, este día no sería lo mismo sin {grupo ? 'ustedes' : 'ti'}.</b>
       </p>
       <p className="invita reveal">
         Esta invitación es válida únicamente para las personas indicadas abajo.
-        Les agradecemos su comprensión, ya que por cuestiones de organización
+        {grupo ? ' Les agradecemos su comprensión' : ' Te agradecemos tu comprensión'}, ya que por cuestiones de organización
         <b> no podremos recibir invitados adicionales.</b>
       </p>
       <p className="invita adultos reveal">
@@ -921,7 +934,7 @@ function Rsvp() {
         onClick={() => { setStep('form'); setNotice(null); setSendError(null); setOpen(true) }}
         style={done ? { display: 'none' } : undefined}
       >
-        <span className="lbl">¿Quién asiste?</span>
+        <span className="lbl">{grupo ? '¿Quién asiste?' : 'Confirmar asistencia'}</span>
         <svg className="chk" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7" /></svg>
       </button>
       <p className="fine reveal" style={done ? { opacity: 0 } : undefined}>Agradecemos tu respuesta antes del 15 de octubre 2026</p>
@@ -933,7 +946,7 @@ function Rsvp() {
             <div className="rsvp-dialog-head">
               <div>
                 <div className="rsvp-dialog-k">Confirmación</div>
-                <h3 id="rsvp-modal-title">{step === 'review' ? 'Confirma tu respuesta' : '¿Quién asiste?'}</h3>
+                <h3 id="rsvp-modal-title">{step === 'review' ? 'Confirma tu respuesta' : (grupo ? '¿Quién asiste?' : 'Confirmar asistencia')}</h3>
               </div>
               <button type="button" className="rsvp-close" aria-label="Cerrar" onClick={() => setOpen(false)}>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
@@ -943,7 +956,11 @@ function Rsvp() {
             <div className="rsvp-dialog-body">
               {step === 'form' ? (
                 <>
-                  <p className="rsvp-dialog-note">Indícanos quién de tu grupo nos acompañará y si tiene alguna restricción alimentaria.</p>
+                  <p className="rsvp-dialog-note">
+                    {grupo
+                      ? 'Indícanos quién de tu familia nos acompañará y si tiene alguna restricción alimentaria.'
+                      : 'Confírmanos si nos acompañarás y si tienes alguna restricción alimentaria.'}
+                  </p>
                   <div className="rsvp-form">
                     {party.guests.map((g) => (
                       <GuestRow
@@ -1075,7 +1092,7 @@ function Rsvp() {
       {/* Mensaje personalizado (opcional, escrito por los novios en el panel):
           solo se muestra a quien confirma que SÍ asiste. `with-note` amplía el
           max-height del bloque para que quepa sin recortarse. */}
-      <ThankYou show={done} declined={declined} groupNote={groupNote} />
+      <ThankYou show={done} declined={declined} groupNote={groupNote} grupo={grupo} />
       <canvas id="confetti" ref={canvasRef}></canvas>
     </section>
   )
@@ -1470,15 +1487,23 @@ function Gate({ state }) {
 }
 
 // Configuración del sobre a partir del grupo resuelto por el token.
-//   · padrinos -> sobre dorado, rol y nombre desde window/URL (comportamiento previo)
+//   · padrinos -> sobre dorado, rol y nombre desde window/URL (comportamiento previo).
+//     Basta con que UNA persona del grupo sea padrino/madrina (party.hasPadrinos,
+//     que el backend calcula con los roles por persona) para que todo el grupo
+//     abra el sobre dorado; si la invitación es familiar, se rotula "Padrinos".
 //   · novios   -> sobre dorado también, pero con su etiqueta propia: "Novia ·
 //     Carmen" o "Novio · Alejandro" según a quién apunte el enlace. Si el enlace
 //     es el compartido (el grupo trae a los dos), se rotula para ambos.
 //   · resto    -> sobre lila estándar
 function openerFor(party) {
   const role = party?.role
-  if (role === 'padrinos') return { padrinos: true }
-  if (role !== 'novios') return { padrinos: false }
+  const isGroup = !!party?.isGroup
+  if (role !== 'novios') {
+    const padrinos = role === 'padrinos' || !!party?.hasPadrinos
+    // roleLabel null = se respeta el rótulo que llegue por window.__ROL__ / ?rol=
+    // (Padrino / Madrina / Dama de Honor) en las invitaciones individuales.
+    return { padrinos, isGroup, roleLabel: padrinos && isGroup ? 'Padrinos' : null }
+  }
 
   const hay = `${party.family || ''} ${(party.guests || []).map((g) => g.name || '').join(' ')}`.toLowerCase()
   const esCarmen = hay.includes('carmen')

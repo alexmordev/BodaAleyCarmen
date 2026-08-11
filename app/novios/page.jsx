@@ -116,8 +116,14 @@ export default function NoviosPanel() {
       const named = (g.members || []).filter((m) => m.name && m.name.trim())
       return {
         id: g.id, group: g.family, role: g.role, link: g.link,
+        // Tipo de invitación: 'familia' (plural) o 'individual' (singular). Lo
+        // deriva el backend del número de personas; aquí solo se muestra.
+        kind: g.group_kind === 'familia' ? 'familia' : 'individual',
         people: named.map((m) => ({
           id: m.id, name: m.name, kind: m.type === 'menor' ? 'child' : 'adult',
+          // Rol de la PERSONA (un grupo puede mezclar padrinos e invitados).
+          // Sin rol propio hereda el de la invitación.
+          role: m.role || g.role,
           table_id: m.table_id || null, attending: m.attending, diet: m.diet,
         })),
         // El +1 vive en el principal; solo cuenta cuando fue activado (attending=1).
@@ -138,8 +144,11 @@ export default function NoviosPanel() {
 
   // peopleRows: una fila por invitado (incluye los +1) para el resumen.
   const peopleRows = useMemo(() => families.flatMap((f) => {
+    // El rol que se muestra es el de la persona; el RSVP sigue dependiendo del
+    // rol de la invitación (es el grupo entero el que queda exento, o no).
     const rows = f.people.map((p) => ({
-      key: p.id, name: p.name, group: f.group, role: f.role, kind: p.kind,
+      key: p.id, name: p.name, group: f.group, role: p.role, kind: p.kind,
+      groupKind: f.kind,
       rsvp: personRsvp(f.role, p.attending), diet: p.diet, last: f.last, link: f.link, isPlus: false,
       // ¿es el único miembro real del grupo? Si se borra, el grupo entero
       // desaparece (backend: deleteGuestMember borra el grupo huérfano).
@@ -147,6 +156,7 @@ export default function NoviosPanel() {
     }))
     const plusRows = f.plusOnes.map((po, i) => ({
       key: `${f.id}-plus-${i}`, name: po.name, group: f.group, role: f.role, kind: 'adult',
+      groupKind: f.kind,
       rsvp: requiresRsvp(f.role) ? 'yes' : 'na', diet: po.diet, last: f.last, link: f.link, isPlus: true,
     }))
     return [...rows, ...plusRows]
@@ -479,7 +489,13 @@ function PersonCard({ p, onCopy, onDelete }) {
         <RsvpBadge r={p.rsvp} />
       </div>
       <div className="fam-meta">
-        <div className="m"><div className="ml">Grupo</div><div className="mv">{p.group}</div></div>
+        <div className="m">
+          <div className="ml">Grupo</div>
+          <div className="mv">
+            {p.group}
+            <span className="kbadge kind" style={{ marginLeft: 6 }}>{p.groupKind === 'familia' ? 'Familia' : 'Individual'}</span>
+          </div>
+        </div>
         <div className="m"><div className="ml">Rol</div><div className="mv"><RoleBadge role={p.role} /></div></div>
         {p.diet ? <div className="m"><div className="ml">Dieta</div><div className="mv">{p.diet}</div></div> : null}
       </div>
@@ -593,15 +609,21 @@ function NewGuest({ token, onCreated, showToast }) {
   const [message, setMessage] = useState('')
   // El primero de la lista es SIEMPRE el invitado principal (el que recibe el
   // enlace y el +1). Por eso no puede ser una infancia.
-  const [people, setPeople] = useState(() => [{ pid: ++pidSeq, name: '', kind: 'adult' }])
+  // role: '' = hereda el rol de la invitación. Un grupo puede mezclar roles
+  // (dos padrinos y el resto invitados) y así queda en la tabla del panel.
+  const [people, setPeople] = useState(() => [{ pid: ++pidSeq, name: '', kind: 'adult', role: '' }])
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState(null)
 
   const adults = people.filter((p) => p.kind === 'adult').length
   const children = people.length - adults
+  // Tipo de invitación: una sola persona es individual AUNQUE tenga +1; dos o
+  // más es familia. No se elige, se deriva (mismo criterio que groupKindFor en
+  // lib/repo.js, que es quien lo persiste).
+  const isFamily = people.length > 1
 
   const setPerson = (pid, patch) => setPeople((ps) => ps.map((p) => p.pid === pid ? { ...p, ...patch } : p))
-  const addPerson = () => setPeople((ps) => [...ps, { pid: ++pidSeq, name: '', kind: 'adult' }])
+  const addPerson = () => setPeople((ps) => [...ps, { pid: ++pidSeq, name: '', kind: 'adult', role: '' }])
 
   // Al quitar a alguien puede quedar una infancia en el primer puesto: se
   // reasciende a adulto y se avisa, para no generar nunca un grupo cuyo
@@ -633,7 +655,12 @@ function NewGuest({ token, onCreated, showToast }) {
     if (people[0].kind !== 'adult') { showToast('El invitado principal debe ser adulto'); return }
     setBusy(true); setResult(null)
     try {
-      const members = people.map((p, i) => ({ name: p.name.trim(), type: p.kind === 'child' ? 'menor' : 'adulto', principal: i === 0 }))
+      const members = people.map((p, i) => ({
+        name: p.name.trim(),
+        type: p.kind === 'child' ? 'menor' : 'adulto',
+        role: p.role || role,
+        principal: i === 0,
+      }))
       const res = await fetch(`/api/admin/guests?token=${encodeURIComponent(token)}`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -644,8 +671,8 @@ function NewGuest({ token, onCreated, showToast }) {
       })
       const j = await res.json()
       if (!res.ok) throw new Error(j.error || 'Error')
-      setResult({ name: `${group.trim()} · ${people.length} lugar(es)${plus ? ' · +1' : ''}`, link: j.link })
-      setGroup(''); setPlus(false); setMessage(''); setPeople([{ pid: ++pidSeq, name: '', kind: 'adult' }])
+      setResult({ name: `${group.trim()} · ${isFamily ? 'familia' : 'individual'} · ${people.length} lugar(es)${plus ? ' · +1' : ''}`, link: j.link })
+      setGroup(''); setPlus(false); setMessage(''); setPeople([{ pid: ++pidSeq, name: '', kind: 'adult', role: '' }])
       showToast('Invitado creado')
       onCreated?.()
     } catch (err) { showToast(err.message) } finally { setBusy(false) }
@@ -663,12 +690,23 @@ function NewGuest({ token, onCreated, showToast }) {
         <form onSubmit={submit} autoComplete="off">
           <div className="fgrid">
             <div className="field">
-              <label htmlFor="fGroup">Grupo / familia</label>
-              <input className="ctrl" id="fGroup" value={group} onChange={(e) => setGroup(e.target.value)} placeholder="Ej. Familia Curiel-Ramírez" required />
+              <div className="lbl-row">
+                <label htmlFor="fGroup">{isFamily ? 'Familia' : 'Invitada / invitado'}</label>
+                <span className="kbadge kind">{isFamily ? 'Invitación familiar' : 'Invitación individual'}</span>
+              </div>
+              <input
+                className="ctrl" id="fGroup" value={group} onChange={(e) => setGroup(e.target.value)}
+                placeholder={isFamily ? 'Ej. Familia Curiel-Ramírez' : 'Ej. Norma Curiel'} required
+              />
+              <span className="hint">
+                {isFamily
+                  ? <>Este texto es el que aparece en el sobre y en la confirmación, y el sitio hablará en <b>plural</b> («…no sería lo mismo sin ustedes»).</>
+                  : <>Con una sola persona —aunque lleve +1— el sitio habla en <b>singular</b> («…sin ti»). Escribe aquí su nombre, no «Familia».</>}
+              </span>
             </div>
             <div className="row2">
               <div className="field">
-                <label htmlFor="fRole">Rol</label>
+                <label htmlFor="fRole">Rol de la invitación</label>
                 <select className="ctrl" id="fRole" value={role} onChange={(e) => setRole(e.target.value)}>
                   <option value="invitado">Invitado</option>
                   <option value="familia">Familia</option>
@@ -687,7 +725,7 @@ function NewGuest({ token, onCreated, showToast }) {
               </div>
             </div>
             <div className="field">
-              <label>Invitados <span className="hint">· el primero es el invitado principal · nombre obligatorio</span></label>
+              <label>Invitados <span className="hint">· el primero es el invitado principal · nombre y rol por persona</span></label>
               <div className="people">
                 {people.map((p, i) => {
                   const isPrincipal = i === 0
@@ -701,6 +739,19 @@ function NewGuest({ token, onCreated, showToast }) {
                         </div>
                       )}
                       <input className="ctrl pname" placeholder={isPrincipal ? 'Nombre completo del principal' : 'Nombre completo'} value={p.name} onChange={(e) => setPerson(p.pid, { name: e.target.value })} required />
+                      <select
+                        className="ctrl prole"
+                        aria-label="Rol de esta persona"
+                        value={p.role}
+                        onChange={(e) => setPerson(p.pid, { role: e.target.value })}
+                      >
+                        <option value="">Rol · {ROLE_LABEL[role] || role}</option>
+                        <option value="invitado">Invitado</option>
+                        <option value="familia">Familia</option>
+                        <option value="padrinos">Padrinos</option>
+                        <option value="novios">Novios</option>
+                        <option value="proveedor">Proveedor</option>
+                      </select>
                       <div className="seg" role="group">
                         <button type="button" className="segbtn" aria-pressed={p.kind === 'adult'} onClick={() => setKind(p.pid, 'adult', isPrincipal)}>Adulto</button>
                         <button
@@ -718,6 +769,11 @@ function NewGuest({ token, onCreated, showToast }) {
                 })}
               </div>
               <button type="button" className="addperson" onClick={addPerson}><IcoPlus />Añadir persona</button>
+              <span className="hint">
+                El rol por defecto es el de la invitación; cámbialo persona a persona si hace falta
+                (p. ej. dos padrinos y el resto invitados). Si <b>alguien del grupo es padrino</b>,
+                toda la invitación abre con el sobre dorado.
+              </span>
             </div>
             <div className="field">
               <div className="lbl-row">
@@ -743,7 +799,10 @@ function NewGuest({ token, onCreated, showToast }) {
             </div>
             <div className="capacity">
               <IcoUsers />
-              <span><b>{people.length}</b> persona(s) · <b>{adults}</b> adulto(s) · <b>{children}</b> infancia(s)</span>
+              <span>
+                <b>{isFamily ? 'Familia' : 'Individual'}</b> · <b>{people.length}</b> persona(s) ·{' '}
+                <b>{adults}</b> adulto(s) · <b>{children}</b> infancia(s){plus ? ' · +1' : ''}
+              </span>
             </div>
             <button type="submit" className="btn btn-primary submit" disabled={busy}>
               {busy ? <CoinSpinner size={20} decorative /> : <IcoLink />}
