@@ -3,9 +3,10 @@
 **Worktree:** main
 **Fecha:** 2026-08-11
 **Tipo:** fix
-**Estado:** en iteración
+**Estado:** lista para codear
 **Plantilla:** v1
 **Origen:** petición directa (captura `specs/screen/image.png`) · roadmap Fase 7 — «SEO/social: `<title>`, meta y tarjeta al compartir el enlace»
+**Rama:** fix/tarjeta-enlace-whatsapp @ 900ca0b — sale de `main`, no de `develop`: `develop` está 18 commits atrás y no contiene el código afectado
 
 ---
 
