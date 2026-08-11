@@ -10,7 +10,7 @@
 
 | Spec | Tipo | Estado | Desvío |
 |---|---|---|---|
-| [`fix-alta-invitado-campos-duplicados.md`](fix-alta-invitado-campos-duplicados.md) | fix | lista para codear | sí |
+| [`fix-alta-invitado-campos-duplicados.md`](fix-alta-invitado-campos-duplicados.md) | fix | codeada / en depuración | sí |
 | `feat-accesos-paginados-con-buscador.md` | feat | pendiente | — |
 | [`Animacion del gato.md`](Animacion%20del%20gato.md) | feat | documentación | — |
 | [`2026-07-22-rsvp-opcional-por-grupo/errores.md`](2026-07-22-rsvp-opcional-por-grupo/errores.md) | fix | documentación | — |

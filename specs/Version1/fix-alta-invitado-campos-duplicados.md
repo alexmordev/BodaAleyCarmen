@@ -3,7 +3,7 @@
 **Worktree:** main
 **Fecha:** 2026-08-10
 **Tipo:** fix
-**Estado:** lista para codear
+**Estado:** codeada / en depuración
 **Plantilla:** v1
 **Origen:** petición directa (captura del panel `/novios`, formulario «Nuevo invitado»)
 **Rama:** fix/alta-invitado-campos-duplicados @ 133168c — sale de `main`
