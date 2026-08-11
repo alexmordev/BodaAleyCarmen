@@ -3,9 +3,10 @@
 **Worktree:** main
 **Fecha:** 2026-08-11
 **Tipo:** feat
-**Estado:** en iteración
+**Estado:** codeada / en depuración
 **Plantilla:** v1
 **Origen:** petición directa · roadmap Fase 7 — «Compartir el enlace final con los invitados»
+**Rama:** feat/compartir-enlace-whatsapp @ 900ca0b — sale de `main`, no de `develop`: `develop` está 18 commits atrás y no contiene `app/novios/page.jsx`
 
 ---
 

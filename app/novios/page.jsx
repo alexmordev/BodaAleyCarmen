@@ -6,6 +6,7 @@
 // ingresos recientes y alta de invitados con generación de enlace.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import CoinSpinner, { CoinLoader } from '../components/CoinSpinner'
+import { enlaceWhatsApp } from '../data/share'
 import './novios.css'
 
 // --- Roles / RSVP ----------------------------------------------------------
@@ -43,6 +44,11 @@ const IcoPlus = (p) => svg(<path d="M12 5v14M5 12h14" />, p)
 const IcoUsers = (p) => svg(<><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></>, p)
 const IcoLink = (p) => svg(<><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /></>, p)
 const IcoTrash = (p) => svg(<><path d="M3 6h18" /><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" /><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /><path d="M10 11v6" /><path d="M14 11v6" /></>, p)
+// Glifo de WhatsApp: es macizo, asi que invierte el relleno/trazo del resto.
+const IcoWa = (p) => svg(
+  <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2 22l5.25-1.38a9.9 9.9 0 0 0 4.79 1.22h.01c5.46 0 9.9-4.45 9.9-9.91 0-2.65-1.03-5.14-2.9-7.01A9.82 9.82 0 0 0 12.04 2Zm0 1.67c2.2 0 4.27.86 5.83 2.42a8.2 8.2 0 0 1 2.41 5.82c0 4.54-3.7 8.24-8.24 8.24a8.24 8.24 0 0 1-4.2-1.15l-.3-.18-3.11.82.83-3.04-.2-.31a8.2 8.2 0 0 1-1.26-4.38c0-4.54 3.7-8.24 8.24-8.24Zm-3.2 4.03c-.16 0-.42.06-.64.3-.22.24-.85.83-.85 2.02s.87 2.34.99 2.5c.12.17 1.7 2.6 4.13 3.65.58.25 1.03.4 1.38.51.58.19 1.11.16 1.53.1.47-.07 1.44-.59 1.64-1.16.2-.57.2-1.05.14-1.16-.06-.1-.22-.16-.47-.28-.24-.12-1.44-.71-1.66-.79-.22-.08-.39-.12-.55.12-.16.24-.63.79-.77.95-.14.16-.28.18-.53.06-.24-.12-1.03-.38-1.96-1.21-.72-.65-1.21-1.44-1.35-1.68-.14-.25-.02-.38.1-.5.11-.11.25-.28.37-.42.12-.14.16-.25.24-.41.08-.16.04-.3-.02-.42-.06-.12-.55-1.32-.75-1.81-.2-.48-.4-.41-.55-.42h-.47Z" />,
+  { fill: 'currentColor', stroke: 'none', ...p }
+)
 
 const RSVP_COLOR = { yes: 'var(--ok)', no: 'var(--bad)', pend: 'var(--warn)', na: 'var(--muted)' }
 
@@ -188,6 +194,12 @@ export default function NoviosPanel() {
     showToast(label)
   }
 
+  // Abre WhatsApp con el mensaje ya escrito; el usuario elige el contacto y
+  // pulsa enviar. No enviamos nada por nuestra cuenta.
+  const shareWa = (p) => {
+    window.open(enlaceWhatsApp({ nombre: p.name, link: p.link }), '_blank', 'noopener,noreferrer')
+  }
+
   const seat = async (memberId, tableId) => {
     setWorking(tableId ? 'Sentando…' : 'Liberando lugar…')
     try {
@@ -318,7 +330,7 @@ export default function NoviosPanel() {
         <div className="flist">
           {shown.length === 0
             ? <div className="empty"><span className="serif">Sin resultados</span>Prueba con otro filtro o búsqueda.</div>
-            : shown.map((p) => <PersonCard key={p.key} p={p} onCopy={copy} onDelete={askDelete} />)}
+            : shown.map((p) => <PersonCard key={p.key} p={p} onCopy={copy} onShare={shareWa} onDelete={askDelete} />)}
         </div>
 
         {/* desktop table */}
@@ -479,7 +491,7 @@ function RsvpBadge({ r }) {
   return <span className={`rsvp ${r}`}><span className="d" />{RSVP_LABEL[r]}</span>
 }
 
-function PersonCard({ p, onCopy, onDelete }) {
+function PersonCard({ p, onCopy, onShare, onDelete }) {
   return (
     <div className="fam">
       <div className="fam-top">
@@ -503,6 +515,9 @@ function PersonCard({ p, onCopy, onDelete }) {
       </div>
       <div className="fam-actions">
         <button className="mini" onClick={() => onCopy(p.link)}><IcoCopy />Copiar enlace</button>
+        {/* El +1 comparte el enlace de su grupo: un boton propio mandaria la
+            misma invitacion dos veces. */}
+        {!p.isPlus && <button className="mini" onClick={() => onShare(p)}><IcoWa />WhatsApp</button>}
         {!p.isPlus && <button className="mini danger" onClick={() => onDelete(p)}><IcoTrash />Borrar</button>}
       </div>
     </div>
