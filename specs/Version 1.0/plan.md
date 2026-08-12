@@ -11,7 +11,7 @@
 | Spec | Tipo | Estado | Desvío |
 |---|---|---|---|
 | [`fix-alta-invitado-campos-duplicados.md`](fix-alta-invitado-campos-duplicados.md) | fix | codeada / en depuración | sí |
-| [`feat-panel-novios-accesos-sidebar-mesas.md`](feat-panel-novios-accesos-sidebar-mesas.md) | feat | lista para codear | sí |
+| [`feat-panel-novios-accesos-sidebar-mesas.md`](feat-panel-novios-accesos-sidebar-mesas.md) | feat | codeada / en depuración | sí |
 | [`fix-tarjeta-enlace-whatsapp.md`](fix-tarjeta-enlace-whatsapp.md) | fix | codeada / en depuración | — |
 | [`feat-compartir-enlace-whatsapp.md`](feat-compartir-enlace-whatsapp.md) | feat | codeada / en depuración | — |
 | [`Animacion del gato.md`](Animacion%20del%20gato.md) | feat | documentación | — |

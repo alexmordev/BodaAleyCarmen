@@ -3,7 +3,7 @@
 **Worktree:** main
 **Fecha:** 2026-08-10
 **Tipo:** feat
-**Estado:** lista para codear
+**Estado:** codeada / en depuración
 **Plantilla:** v1
 **Origen:** petición directa (nota `Feat improving list of acceses- Mesas - Tabla invitados..md`)
 **Rama:** feat/panel-novios-accesos-sidebar-mesas @ 903b50f (sale de `main`: `develop` está atrás y no contiene el código afectado)
