@@ -383,11 +383,15 @@ function Dress() {
       <div className="k reveal">Código de vestimenta</div>
       <h2 className="reveal">Vengan muy<br /><em>formales.</em></h2>
       <p className="lead reveal">Es una celebración de etiqueta formal. Nos encantará verlos elegantes de la ceremonia a la pista.</p>
+      {/* Los ejemplos van por prenda y no por «hombre / mujer»: son referencias
+          de qué funciona, no un reglamento de quién puede ponerse qué. */}
+      <p className="free reveal">Para aterrizarlo: <b>vestido largo o midi</b>, o <b>traje o camisa con pantalón de vestir</b>. Si dudas entre dos opciones, quédate con la más arreglada.</p>
       <div className="reserved">
         <div className="rc reveal"><span className="sw white"></span><div><b>Blanco</b><small>Reservado para la novia</small></div></div>
-        <div className="rc reveal"><span className="sw blue"></span><div><b>Azul</b><small>Reservado para el novio</small></div></div>
+        <div className="rc reveal"><span className="sw blue"></span><div><b>Azul Navy</b><small>Reservado para el novio</small></div></div>
       </div>
-      <p className="free reveal">Fuera de esos dos colores, libertad total: elige lo que te haga sentir increíble.</p>
+      <p className="free reveal">Fuera de esos dos colores, libertad total: elige lo que te haga sentir increíble. Eso sí, la fiesta pide algo un poco más arreglado que jeans, chándal o gorra.</p>
+      <p className="free reveal">Un apunte práctico: es un jardín y en noviembre refresca al caer la noche, así que un abrigo ligero o un chal se agradecen. El suelo es de césped: pisarás mejor con un tacón ancho que con uno de aguja.</p>
     </section>
   )
 }
