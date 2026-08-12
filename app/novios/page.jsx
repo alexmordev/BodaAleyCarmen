@@ -13,7 +13,9 @@ import './novios.css'
 // Mismo criterio que el backend (lib/repo.js): novios/proveedor no confirman.
 const NON_RSVP_ROLES = new Set(['novios', 'proveedor'])
 const requiresRsvp = (role) => !NON_RSVP_ROLES.has(role)
-const ROLE_LABEL = { novios: 'Novios', invitado: 'Invitado', familia: 'Familia', padrinos: 'Padrinos', proveedor: 'Proveedor' }
+// El slug `padrinos` sigue siendo el del rol en la BD y en la API; aquí solo se
+// traduce a lo que se lee en pantalla.
+const ROLE_LABEL = { novios: 'Novios', invitado: 'Invitado', familia: 'Familia', padrinos: 'Asistente de Honor', proveedor: 'Proveedor' }
 // Orden en el que se ofrecen los roles en el alta (del más común al más raro).
 const ROLE_OPTIONS = ['invitado', 'familia', 'padrinos', 'novios', 'proveedor']
 const RSVP_LABEL = { yes: 'Asiste', no: 'No asiste', pend: 'Sin responder', na: 'Sin RSVP' }
@@ -1194,8 +1196,8 @@ function NewGuest({ token, onCreated, showToast }) {
               <button type="button" className="addperson" onClick={addPerson}><IcoPlus />Añadir persona</button>
               <span className="hint">
                 El rol por defecto es el de la invitación; cámbialo persona a persona si hace falta
-                (p. ej. dos padrinos y el resto invitados). Si <b>alguien del grupo es padrino</b>,
-                toda la invitación abre con el sobre dorado.
+                (p. ej. dos asistentes de honor y el resto invitados). Si <b>alguien del grupo es
+                Asistente de Honor</b>, toda la invitación abre con el sobre dorado.
               </span>
             </div>
             <div className="field">

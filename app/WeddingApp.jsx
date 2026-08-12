@@ -37,15 +37,18 @@ function getGuestName() {
   return (injected && String(injected).trim()) || (fromUrl && fromUrl.trim()) || 'Familia González'
 }
 
-// Rol impreso en el sobre de padrinos. El backend puede inyectarlo con
-// window.__ROL__, o llega por la URL (?rol=Madrina). Fallback: "Padrino".
-// Valores típicos: "Padrino", "Madrina", "Dama de Honor".
+// Rol impreso en el sobre dorado. El backend puede inyectarlo con window.__ROL__,
+// o llega por la URL (?rol=...). Fallback: "Asistente de Honor".
+//
+// El slug interno del rol sigue siendo `padrinos` (BD, API y clases CSS); lo que
+// lee la persona es "Asistente de Honor". No confundir una cosa con la otra: se
+// renombra el texto, no el dato.
 function getGuestRole() {
   const injected = typeof window !== 'undefined' && window.__ROL__
   const fromUrl = typeof window !== 'undefined'
     ? new URLSearchParams(window.location.search).get('rol')
     : null
-  return (injected && String(injected).trim()) || (fromUrl && fromUrl.trim()) || 'Padrino'
+  return (injected && String(injected).trim()) || (fromUrl && fromUrl.trim()) || 'Asistente de Honor'
 }
 
 // Destello dorado (canvas) que nace del sobre de padrinos al abrirlo. Portado
@@ -1519,9 +1522,11 @@ function Gate({ state }) {
 
 // Configuración del sobre a partir del grupo resuelto por el token.
 //   · padrinos -> sobre dorado, rol y nombre desde window/URL (comportamiento previo).
-//     Basta con que UNA persona del grupo sea padrino/madrina (party.hasPadrinos,
-//     que el backend calcula con los roles por persona) para que todo el grupo
-//     abra el sobre dorado; si la invitación es familiar, se rotula "Padrinos".
+//     Basta con que UNA persona del grupo tenga ese rol (party.hasPadrinos, que el
+//     backend calcula con los roles por persona) para que todo el grupo abra el
+//     sobre dorado; si la invitación es familiar, se rotula "Asistentes de Honor".
+//     `padrinos` es el slug del rol en BD y en CSS; el texto que se lee es
+//     "Asistente de Honor".
 //   · novios   -> sobre dorado también, pero con su etiqueta propia: "Novia ·
 //     Carmen" o "Novio · Alejandro" según a quién apunte el enlace. Si el enlace
 //     es el compartido (el grupo trae a los dos), se rotula para ambos.
@@ -1532,8 +1537,9 @@ function openerFor(party) {
   if (role !== 'novios') {
     const padrinos = role === 'padrinos' || !!party?.hasPadrinos
     // roleLabel null = se respeta el rótulo que llegue por window.__ROL__ / ?rol=
-    // (Padrino / Madrina / Dama de Honor) en las invitaciones individuales.
-    return { padrinos, isGroup, roleLabel: padrinos && isGroup ? 'Padrinos' : null }
+    // en las invitaciones individuales (si no llega ninguno, getGuestRole cae en
+    // "Asistente de Honor").
+    return { padrinos, isGroup, roleLabel: padrinos && isGroup ? 'Asistentes de Honor' : null }
   }
 
   const hay = `${party.family || ''} ${(party.guests || []).map((g) => g.name || '').join(' ')}`.toLowerCase()
