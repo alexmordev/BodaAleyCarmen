@@ -1337,6 +1337,10 @@ function AudioController() {
   const startedRef = useRef(false)
   const phaseRef = useRef('a')
   const mutedRef = useRef(false)
+  // ¿La pausa actual la provocamos nosotros al ocultarse la pestaña? Solo en ese
+  // caso se reanuda al volver: si el audio ya estaba parado por otra razón, se
+  // queda como estaba.
+  const pausedByTabRef = useRef(false)
 
   useEffect(() => { mutedRef.current = muted }, [muted])
 
@@ -1365,6 +1369,29 @@ function AudioController() {
     }
     window.addEventListener('wedding:start-audio', start)
     return () => window.removeEventListener('wedding:start-audio', start)
+  }, [])
+
+  // La música no se queda sonando en una pestaña que ya nadie mira: al perder
+  // visibilidad (cambiar de pestaña, minimizar, irse a otra app) se pausa el
+  // audio en curso, y al volver se reanuda desde donde iba. El botón de silencio
+  // manda: si el invitado calló la música a mano, volver a la pestaña no la
+  // resucita. Se pausa el elemento, no se toca el volumen, para no pelear con
+  // los fundidos del crossfade.
+  useEffect(() => {
+    const onVisibility = () => {
+      if (!startedRef.current) return
+      const active = phaseRef.current === 'b' ? bRef.current : aRef.current
+      if (!active) return
+      if (document.hidden) {
+        pausedByTabRef.current = !active.paused
+        active.pause()
+      } else if (pausedByTabRef.current) {
+        pausedByTabRef.current = false
+        if (!mutedRef.current) active.play().catch(() => {})
+      }
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => document.removeEventListener('visibilitychange', onVisibility)
   }, [])
 
   const crossfade = (to) => {
