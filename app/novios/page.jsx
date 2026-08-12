@@ -424,8 +424,15 @@ export default function NoviosPanel() {
         </div>
       </div>
 
+      {/* Menú rápido: salto a las cuatro secciones. Los cuadros de resumen no
+          entran porque están siempre a la vista, encima de todo. */}
+      <QuickNav />
+
+      {/* NEW GUEST — primero: dar de alta es lo que más se hace al preparar la boda */}
+      <NewGuest token={token} onCreated={() => load(true)} showToast={showToast} />
+
       {/* GUESTS (por invitado) */}
-      <section className="card">
+      <section className="card" id="resumen">
         <div className="sec-head">
           <div>
             <h2>Resumen por invitado</h2>
@@ -486,7 +493,7 @@ export default function NoviosPanel() {
       </section>
 
       {/* MESAS */}
-      <section className="card">
+      <section className="card" id="mesas">
         <div className="sec-head">
           <div>
             <h2>Mesas</h2>
@@ -510,8 +517,8 @@ export default function NoviosPanel() {
         </div>
       </section>
 
-      {/* RECENT ACCESS */}
-      <section className="card">
+      {/* RECENT ACCESS — al final: es diagnóstico, no trabajo del día a día */}
+      <section className="card" id="ingresos">
         <div className="sec-head">
           <div>
             <h2>Ingresos recientes</h2>
@@ -563,9 +570,6 @@ export default function NoviosPanel() {
         </div>
         <Pager page={logMeta.page} pages={logMeta.pages} busy={logBusy} onPage={setLogPage} />
       </section>
-
-      {/* NEW GUEST */}
-      <NewGuest token={token} onCreated={() => load(true)} showToast={showToast} />
 
       <div className="foot">Hecho con <em>cariño</em> · 07 · noviembre · 2026</div>
 
@@ -630,6 +634,26 @@ function Shell({ children, onRefresh, refreshing, working, lastSync }) {
       </div>
       <div className="app">{children}</div>
     </div>
+  )
+}
+
+// Menú rápido de secciones. Es navegación por anclas, no un router: cada
+// sección lleva su `id` y esto solo hace scroll hasta ella. El orden es el del
+// panel, que es el del uso real: alta -> consulta -> mesas -> log.
+const NAV = [['alta', 'Nuevo invitado'], ['resumen', 'Invitados'], ['mesas', 'Mesas'], ['ingresos', 'Ingresos']]
+
+function QuickNav() {
+  const go = (id) => {
+    // El desfase para que la topbar fija no tape el título lo pone
+    // `scroll-margin-top` en el CSS de la sección.
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+  return (
+    <nav className="quicknav" aria-label="Secciones del panel">
+      {NAV.map(([id, label]) => (
+        <button key={id} type="button" className="qbtn" onClick={() => go(id)}>{label}</button>
+      ))}
+    </nav>
   )
 }
 
@@ -1073,7 +1097,7 @@ function NewGuest({ token, onCreated, showToast }) {
   }
 
   return (
-    <section className="card">
+    <section className="card" id="alta">
       <div className="sec-head">
         <div>
           <h2>Nuevo invitado</h2>
