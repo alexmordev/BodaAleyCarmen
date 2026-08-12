@@ -12,10 +12,17 @@
     justamente eso. El script recibe los nombres como parametros para que la
     excepcion quede acotada a esta operacion estructural.
 
+    Los worktrees enlazados se crean con sparse-checkout para que NO materialicen
+    las carpetas compartidas (specs\, specsBoda\). Esas carpetas estan versionadas
+    en git, asi que un checkout normal las duplicaria en cada arbol y la copia del
+    worktree quedaria congelada en su commit. La fuente unica de specs es la raiz.
+
 .EXAMPLE
     .\nuevo-worktree.ps1 -Nombre firstTree -Rama feat/rsvp-por-grupo -DryRun
 .EXAMPLE
     .\nuevo-worktree.ps1 -Auditar
+.EXAMPLE
+    .\nuevo-worktree.ps1 -Auditar -Sanear
 #>
 [CmdletBinding(DefaultParameterSetName = 'Crear')]
 param(
@@ -32,7 +39,12 @@ param(
     [switch]$DryRun,
 
     [Parameter(ParameterSetName = 'Auditar', Mandatory = $true)]
-    [switch]$Auditar
+    [switch]$Auditar,
+
+    # Con -Auditar: aplica el sparse-checkout a los worktrees enlazados que aun
+    # materializan las carpetas compartidas.
+    [Parameter(ParameterSetName = 'Auditar')]
+    [switch]$Sanear
 )
 
 $ErrorActionPreference = 'Stop'
@@ -41,6 +53,10 @@ $root = 'C:\Users\AlejandroMorales\mvps\websiteBoda'
 # Carpetas que nunca pueden ser un worktree anidado.
 $reservadas = @('specs', 'specsBoda', '.claude', '.git', '.github', '.vscode',
                 '.next', 'node_modules', 'app', 'lib', 'db', 'public', 'scripts')
+# Carpetas compartidas que solo deben existir en la raiz: estan versionadas, asi
+# que hay que excluirlas del checkout de cada worktree enlazado.
+# (.claude NO se excluye: cada arbol necesita sus hooks y skills en disco.)
+$compartidasSoloRaiz = @('specs', 'specsBoda')
 
 function Get-RamaActual([string]$ruta) {
     $r = & git -C $ruta rev-parse --abbrev-ref HEAD
@@ -52,6 +68,21 @@ function Test-Sucio([string]$ruta) {
     $s = & git -C $ruta status --porcelain
     if ($LASTEXITCODE -ne 0) { return $true }
     return -not [string]::IsNullOrWhiteSpace(($s -join ''))
+}
+
+# Carpetas compartidas que el worktree enlazado tiene materializadas en disco
+# (deberian ser cero: viven solo en la raiz).
+function Get-CompartidasMaterializadas([string]$ruta) {
+    return @($compartidasSoloRaiz | Where-Object { Test-Path (Join-Path $ruta $_) })
+}
+
+# Excluye las carpetas compartidas del checkout de un worktree enlazado.
+# El sparse-checkout es por worktree (.git\worktrees\<n>\info\sparse-checkout),
+# asi que esto no toca a la raiz ni a los demas arboles.
+function Set-SparseCompartidas([string]$ruta) {
+    $patrones = @('/*') + ($compartidasSoloRaiz | ForEach-Object { "!/$_/" })
+    & git -C $ruta sparse-checkout set --no-cone @patrones
+    if ($LASTEXITCODE -ne 0) { throw "git sparse-checkout fallo en $ruta (codigo $LASTEXITCODE)" }
 }
 
 function Get-WorktreesRegistrados {
@@ -89,6 +120,9 @@ if ($Auditar) {
         $nombre = if ($esPrincipal) { 'main' } else { Split-Path $ruta -Leaf }
         $existe = Test-Path $ruta
 
+        # En la raiz las carpetas compartidas DEBEN estar; en un enlazado, no.
+        $duplicadas = if ($esPrincipal -or -not $existe) { @() } else { Get-CompartidasMaterializadas $ruta }
+
         $filas += [pscustomobject]@{
             Worktree   = $nombre
             Ruta       = $ruta
@@ -99,12 +133,32 @@ if ($Auditar) {
             Deps       = if ($existe) { Test-Path (Join-Path $ruta 'node_modules') } else { $false }
             EnCLAUDE   = if ($esPrincipal) { $true } else { [bool]($claudeMd -match ("(?i)" + [regex]::Escape($nombre))) }
             EnGitignore= if ($esPrincipal) { $true } else { [bool]($gitignore -match ("(?im)^\s*/?" + [regex]::Escape($nombre) + "/?\s*$")) }
+            Compartidas= ($duplicadas.Count -eq 0)
+            Duplicadas = $duplicadas
         }
     }
 
-    $filas | Format-Table Worktree, Tipo, Rama, Sucio, Env, Deps, EnCLAUDE, EnGitignore -AutoSize
+    $filas | Format-Table Worktree, Tipo, Rama, Sucio, Env, Deps, EnCLAUDE, EnGitignore, Compartidas -AutoSize
 
-    $problemas = @($filas | Where-Object { -not $_.Env -or -not $_.Deps -or -not $_.EnCLAUDE -or -not $_.EnGitignore })
+    # -Sanear: excluir las carpetas compartidas de los enlazados que aun las tienen.
+    if ($Sanear) {
+        $aSanear = @($filas | Where-Object { $_.Tipo -eq 'enlazado' -and -not $_.Compartidas })
+        if ($aSanear.Count -eq 0) {
+            Write-Output "-Sanear: nada que hacer, ningun worktree enlazado duplica carpetas compartidas."
+        }
+        foreach ($f in $aSanear) {
+            if ($f.Sucio) {
+                Write-Output ("-Sanear: {0} tiene cambios sin commitear; no lo toco. Resuelvelos y repite." -f $f.Worktree)
+                continue
+            }
+            Write-Output ("-Sanear: excluyendo {0} de {1}..." -f ($f.Duplicadas -join ', '), $f.Worktree)
+            Set-SparseCompartidas $f.Ruta
+            $f.Compartidas = ((Get-CompartidasMaterializadas $f.Ruta).Count -eq 0)
+        }
+        Write-Output ""
+    }
+
+    $problemas = @($filas | Where-Object { -not $_.Env -or -not $_.Deps -or -not $_.EnCLAUDE -or -not $_.EnGitignore -or -not $_.Compartidas })
     if ($problemas.Count -gt 0) {
         Write-Output ""
         Write-Output "Pendientes de inscripcion:"
@@ -114,6 +168,7 @@ if ($Auditar) {
             if (-not $p.Deps)        { $falta += "npm install" }
             if (-not $p.EnCLAUDE)    { $falta += "listado en CLAUDE.md" }
             if (-not $p.EnGitignore) { $falta += "entrada /$($p.Worktree)/ en .gitignore" }
+            if (-not $p.Compartidas) { $falta += "excluir carpetas compartidas ($($p.Duplicadas -join ', ')) - corrige con -Auditar -Sanear" }
             Write-Output ("  {0} -> falta {1}" -f $p.Worktree, ($falta -join ', '))
         }
     }
@@ -172,6 +227,7 @@ Write-Output "  Repo     : $root"
 Write-Output "  Destino  : $rutaDestino"
 Write-Output "  Accion   : $resumen"
 Write-Output "  Comando  : git $($argsGit -join ' ')"
+Write-Output "  Sparse   : excluir del checkout $($compartidasSoloRaiz -join ', ') (viven solo en la raiz)"
 
 $giPath = Join-Path $root '.gitignore'
 $gitignore = ''
@@ -189,6 +245,13 @@ if ($DryRun) {
 
 & git @argsGit
 if ($LASTEXITCODE -ne 0) { throw "git worktree add fallo con codigo $LASTEXITCODE" }
+
+# Las carpetas compartidas viven solo en la raiz: fuera del checkout de este arbol.
+Set-SparseCompartidas $rutaDestino
+$sobran = Get-CompartidasMaterializadas $rutaDestino
+if ($sobran.Count -gt 0) {
+    Write-Output ("Aviso: el sparse-checkout no elimino " + ($sobran -join ', ') + " en $rutaDestino; revisalo a mano.")
+}
 
 Write-Output ""
 Write-Output "Worktree creado. Estado:"
