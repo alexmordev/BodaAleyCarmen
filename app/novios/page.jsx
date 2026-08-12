@@ -66,6 +66,10 @@ export default function NoviosPanel() {
   const toastT = useRef(null)
   const [confirmP, setConfirmP] = useState(null)  // persona pendiente de borrar (abre modal)
   const [deleting, setDeleting] = useState(false)
+  // Persona abierta en el sidebar. Se guarda la clave, no la fila: así el panel
+  // lateral se repinta con los datos frescos tras cada guardado, y se cierra
+  // solo si esa persona deja de existir (borrado).
+  const [openKey, setOpenKey] = useState(null)
   // Escritura en curso (crear/borrar mesa, sentar invitado…). Guarda el texto a
   // mostrar junto al spinner en la barra superior; null = nada en vuelo.
   const [working, setWorking] = useState(null)
@@ -216,7 +220,7 @@ export default function NoviosPanel() {
     // rol de la invitación (es el grupo entero el que queda exento, o no).
     const rows = f.people.map((p) => ({
       key: p.id, name: p.name, group: f.group, role: p.role, kind: p.kind,
-      groupKind: f.kind,
+      groupKind: f.kind, tableId: p.table_id,
       rsvp: personRsvp(f.role, p.attending), diet: p.diet, last: f.last, link: f.link, isPlus: false,
       // ¿es el único miembro real del grupo? Si se borra, el grupo entero
       // desaparece (backend: deleteGuestMember borra el grupo huérfano).
@@ -224,7 +228,7 @@ export default function NoviosPanel() {
     }))
     const plusRows = f.plusOnes.map((po, i) => ({
       key: `${f.id}-plus-${i}`, name: po.name, group: f.group, role: f.role, kind: 'adult',
-      groupKind: f.kind,
+      groupKind: f.kind, tableId: null,
       rsvp: requiresRsvp(f.role) ? 'yes' : 'na', diet: po.diet, last: f.last, link: f.link, isPlus: true,
     }))
     return [...rows, ...plusRows]
@@ -253,6 +257,9 @@ export default function NoviosPanel() {
     return true
   }), [peopleRows, filter, query])
 
+  const selected = useMemo(() => peopleRows.find((p) => p.key === openKey) || null, [peopleRows, openKey])
+  const tableName = (id) => tables.find((t) => t.id === id)?.name || null
+
   // --- Acciones ------------------------------------------------------------
   const copy = async (text, label = 'Enlace copiado al portapapeles') => {
     try { await navigator.clipboard.writeText(text) } catch { /* noop */ }
@@ -267,6 +274,20 @@ export default function NoviosPanel() {
     const esFamilia = p.groupKind === 'familia'
     const nombre = esFamilia ? p.group : p.name
     window.open(enlaceWhatsApp({ nombre, link: p.link, esFamilia }), '_blank', 'noopener,noreferrer')
+  }
+
+  // Guarda un cambio puntual de una persona desde el sidebar (dieta o tipo).
+  const savePerson = async (memberId, patch, label) => {
+    setWorking('Guardando…')
+    try {
+      const res = await fetch(`/api/admin/guests?token=${encodeURIComponent(token)}`, {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ memberId, ...patch }),
+      })
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Error')
+      showToast(label)
+      await load(true)
+    } catch (err) { showToast(err.message) } finally { setWorking(null) }
   }
 
   const seat = async (memberId, tableId) => {
@@ -379,7 +400,7 @@ export default function NoviosPanel() {
         <div className="sec-head">
           <div>
             <h2>Resumen por invitado</h2>
-            <div className="desc">Estado de confirmación de cada persona (dentro de un grupo unos asisten y otros no).</div>
+            <div className="desc">Estado de confirmación de cada persona (dentro de un grupo unos asisten y otros no). Pulsa a alguien para ver y editar su ficha.</div>
           </div>
           <div className="side"><span className="chip">{peopleRows.length} invitados</span></div>
         </div>
@@ -399,7 +420,7 @@ export default function NoviosPanel() {
         <div className="flist">
           {shown.length === 0
             ? <div className="empty"><span className="serif">Sin resultados</span>Prueba con otro filtro o búsqueda.</div>
-            : shown.map((p) => <PersonCard key={p.key} p={p} onCopy={copy} onShare={shareWa} onDelete={askDelete} />)}
+            : shown.map((p) => <PersonCard key={p.key} p={p} onCopy={copy} onShare={shareWa} onDelete={askDelete} onOpen={setOpenKey} />)}
         </div>
 
         {/* desktop table */}
@@ -407,21 +428,21 @@ export default function NoviosPanel() {
           <div className="twrap">
             <table className="data">
               <thead><tr>
-                <th>Invitado</th><th>Grupo</th><th>Rol</th><th>Tipo</th><th>Dieta</th><th>RSVP</th><th></th>
+                <th>Invitado</th><th>Grupo</th><th>Rol</th><th>RSVP</th><th></th>
               </tr></thead>
               <tbody>
                 {shown.length === 0
-                  ? <tr><td colSpan={7} className="empty" style={{ textAlign: 'center' }}>Sin resultados</td></tr>
+                  ? <tr><td colSpan={5} className="empty" style={{ textAlign: 'center' }}>Sin resultados</td></tr>
                   : shown.map((p) => (
-                    <tr key={p.key}>
+                    // Tipo y dieta ya no son columnas: se leen y se editan en el
+                    // sidebar, que abre la fila entera.
+                    <tr key={p.key} className="rowlink" onClick={() => setOpenKey(p.key)}>
                       <td className="name">{p.name}{p.isPlus && <span className="kbadge adult" style={{ marginLeft: 8 }}>+1</span>}</td>
                       <td>{p.group}</td>
                       <td><RoleBadge role={p.role} /></td>
-                      <td><span className={`kbadge ${p.kind}`}>{p.kind === 'child' ? 'Infancia' : 'Adulto'}</span></td>
-                      <td className={p.diet ? '' : 'dim'}>{p.diet || '—'}</td>
                       <td><RsvpBadge r={p.rsvp} /></td>
                       <td>
-                        <div className="row-actions">
+                        <div className="row-actions" onClick={(e) => e.stopPropagation()}>
                           <button className="mini" onClick={() => copy(p.link)}><IcoCopy />Enlace</button>
                           {!p.isPlus && <button className="mini" onClick={() => shareWa(p)}><IcoWa />WhatsApp</button>}
                           {!p.isPlus && <button className="mini danger" onClick={() => askDelete(p)}><IcoTrash />Borrar</button>}
@@ -518,6 +539,21 @@ export default function NoviosPanel() {
 
       <div className="foot">Hecho con <em>cariño</em> · 07 · noviembre · 2026</div>
 
+      {selected && (
+        <GuestSidebar
+          key={selected.key}
+          p={selected}
+          tableName={tableName(selected.tableId)}
+          paused={!!confirmP}
+          busy={working === 'Guardando…'}
+          onClose={() => setOpenKey(null)}
+          onCopy={copy}
+          onShare={shareWa}
+          onDelete={askDelete}
+          onSave={savePerson}
+        />
+      )}
+
       {confirmP && (
         <ConfirmDialog
           person={confirmP}
@@ -588,9 +624,11 @@ function RsvpBadge({ r }) {
   return <span className={`rsvp ${r}`}><span className="d" />{RSVP_LABEL[r]}</span>
 }
 
-function PersonCard({ p, onCopy, onShare, onDelete }) {
+function PersonCard({ p, onCopy, onShare, onDelete, onOpen }) {
   return (
-    <div className="fam">
+    // La tarjeta entera abre el sidebar; los botones de abajo cortan la
+    // propagación para seguir haciendo lo suyo.
+    <div className="fam rowlink" onClick={() => onOpen(p.key)}>
       <div className="fam-top">
         <div className="fam-name">
           {p.name}
@@ -610,13 +648,117 @@ function PersonCard({ p, onCopy, onShare, onDelete }) {
         <div className="m"><div className="ml">Rol</div><div className="mv"><RoleBadge role={p.role} /></div></div>
         {p.diet ? <div className="m"><div className="ml">Dieta</div><div className="mv">{p.diet}</div></div> : null}
       </div>
-      <div className="fam-actions">
+      <div className="fam-actions" onClick={(e) => e.stopPropagation()}>
         <button className="mini" onClick={() => onCopy(p.link)}><IcoCopy />Copiar enlace</button>
         {/* El +1 comparte el enlace de su grupo: un boton propio mandaria la
             misma invitacion dos veces. */}
         {!p.isPlus && <button className="mini" onClick={() => onShare(p)}><IcoWa />WhatsApp</button>}
         {!p.isPlus && <button className="mini danger" onClick={() => onDelete(p)}><IcoTrash />Borrar</button>}
       </div>
+    </div>
+  )
+}
+
+// --- Sidebar del invitado --------------------------------------------------
+// Recoge lo que ya no cabe en la tabla (tipo, dieta, mesa) y deja corregir a
+// mano los dos campos que cambian después del alta: la dieta y si esa persona
+// es adulto o infancia. Nombre, rol y grupo no se editan aquí a propósito.
+// Cierra con Escape o pulsando fuera; `paused` lo silencia mientras hay un
+// modal encima (el de borrado), para que Escape cierre solo el de arriba.
+function GuestSidebar({ p, tableName, paused, busy, onClose, onCopy, onShare, onDelete, onSave }) {
+  const [diet, setDiet] = useState(p.diet || '')
+
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape' && !paused) onClose() }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose, paused])
+
+  // El +1 no es un miembro de la tabla: no tiene id propio que actualizar, así
+  // que su ficha se lee pero no se edita (igual que no se puede borrar).
+  const editable = !p.isPlus
+  const dietDirty = diet.trim() !== (p.diet || '')
+
+  return (
+    <div className="np-side" role="dialog" aria-modal="true" aria-label={`Ficha de ${p.name}`} onClick={onClose}>
+      <aside className="np-side-card" onClick={(e) => e.stopPropagation()}>
+        <div className="np-side-head">
+          <div>
+            <div className="np-side-name">
+              {p.name}
+              {p.isPlus && <span className="kbadge adult">+1</span>}
+            </div>
+            <div className="np-side-sub">{p.group}</div>
+          </div>
+          <button className="np-side-x" onClick={onClose} aria-label="Cerrar ficha"><IcoX /></button>
+        </div>
+
+        <div className="np-side-body">
+          <div className="sfield">
+            <div className="sl">Grupo</div>
+            <div className="sv">
+              {p.group}
+              <span className="kbadge kind" style={{ marginLeft: 6 }}>{p.groupKind === 'familia' ? 'Familia' : 'Individual'}</span>
+            </div>
+          </div>
+          <div className="sfield">
+            <div className="sl">Rol</div>
+            <div className="sv"><RoleBadge role={p.role} /></div>
+          </div>
+          <div className="sfield">
+            <div className="sl">RSVP</div>
+            <div className="sv"><RsvpBadge r={p.rsvp} /></div>
+          </div>
+          <div className="sfield">
+            <div className="sl">Mesa</div>
+            <div className={`sv ${tableName ? '' : 'dim'}`}>{tableName || 'Sin asignar'}</div>
+          </div>
+
+          <div className="sfield">
+            <div className="sl">Tipo</div>
+            <div className="sv">
+              {editable ? (
+                <div className="seg" role="group">
+                  <button
+                    type="button" className="segbtn" aria-pressed={p.kind === 'adult'} disabled={busy}
+                    onClick={() => p.kind !== 'adult' && onSave(p.key, { type: 'adulto' }, `${p.name} pasa a adulto`)}
+                  >Adulto</button>
+                  <button
+                    type="button" className="segbtn child" aria-pressed={p.kind === 'child'} disabled={busy}
+                    onClick={() => p.kind !== 'child' && onSave(p.key, { type: 'menor' }, `${p.name} pasa a infancia`)}
+                  >Infancia</button>
+                </div>
+              ) : <span className={`kbadge ${p.kind}`}>{p.kind === 'child' ? 'Infancia' : 'Adulto'}</span>}
+            </div>
+          </div>
+
+          <div className="sfield">
+            <div className="sl">Dieta</div>
+            <div className="sv">
+              {editable ? (
+                <div className="sdiet">
+                  <input
+                    className="ctrl" value={diet} disabled={busy}
+                    onChange={(e) => setDiet(e.target.value)}
+                    placeholder="Ej. vegetariana, sin gluten…"
+                  />
+                  <button
+                    className="mini" disabled={busy || !dietDirty}
+                    onClick={() => onSave(p.key, { diet: diet.trim() }, 'Dieta guardada')}
+                  >{busy ? <CoinSpinner size={13} decorative /> : <IcoCheck />}Guardar</button>
+                </div>
+              ) : <span className={p.diet ? '' : 'dim'}>{p.diet || '—'}</span>}
+            </div>
+          </div>
+          {!editable && <div className="np-side-note">El acompañante (+1) se edita desde el formulario de confirmación del grupo.</div>}
+        </div>
+
+        <div className="np-side-actions">
+          <button className="mini" onClick={() => onCopy(p.link)}><IcoCopy />Copiar enlace</button>
+          {editable && <button className="mini" onClick={() => onShare(p)}><IcoWa />WhatsApp</button>}
+          {editable && <button className="mini danger" onClick={() => onDelete(p)}><IcoTrash />Borrar</button>}
+        </div>
+      </aside>
     </div>
   )
 }

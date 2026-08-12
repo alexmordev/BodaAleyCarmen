@@ -1,6 +1,8 @@
 // Gestion de invitados por los novios.
 //   GET    /api/admin/guests?token=<novios>                     -> lista con enlaces y estado
 //   POST   /api/admin/guests?token=<novios>                     -> alta de grupo + genera token
+//   PATCH  /api/admin/guests?token=<novios>                     -> edita dieta / tipo de una persona
+//          body: { memberId, diet?, type? }
 //   DELETE /api/admin/guests?token=<novios>&memberId=<persona>  -> borra a una persona
 //          (si era el ultimo miembro del grupo, borra tambien el grupo -> groupDeleted:true)
 //
@@ -14,7 +16,7 @@
 // deriva el servidor del numero de personas (ver groupKindFor en lib/repo.js).
 import { NextResponse } from 'next/server'
 import { requireNovios } from '@/lib/admin'
-import { guestsWithMembers, createGuest, deleteGuestMember } from '@/lib/repo'
+import { guestsWithMembers, createGuest, deleteGuestMember, updateGuestMember } from '@/lib/repo'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -74,6 +76,42 @@ export async function POST(req) {
   } catch (err) {
     console.error('[api/admin/guests] create error:', err.message)
     return NextResponse.json({ error: 'No se pudo crear el invitado' }, { status: 500 })
+  }
+}
+
+export async function PATCH(req) {
+  const { searchParams } = new URL(req.url)
+  const guard = await requireNovios(searchParams.get('token'))
+  if (!guard.ok) return NextResponse.json({ error: guard.error }, { status: guard.status })
+
+  let body
+  try {
+    body = await req.json()
+  } catch {
+    return NextResponse.json({ error: 'JSON invalido' }, { status: 400 })
+  }
+  const memberId = body?.memberId
+  if (!memberId) return NextResponse.json({ error: 'Falta memberId' }, { status: 400 })
+
+  // Solo se reenvian los campos que vengan en el body: asi el sidebar puede
+  // guardar la dieta sin tocar el tipo (y al reves).
+  const patch = {}
+  if ('diet' in body) patch.diet = body.diet
+  if ('type' in body) {
+    if (body.type !== 'adulto' && body.type !== 'menor') {
+      return NextResponse.json({ error: 'type debe ser adulto o menor' }, { status: 400 })
+    }
+    patch.type = body.type
+  }
+  if (!Object.keys(patch).length) return NextResponse.json({ error: 'Nada que actualizar' }, { status: 400 })
+
+  try {
+    const { updated } = await updateGuestMember(memberId, patch)
+    if (!updated) return NextResponse.json({ error: 'Invitado no encontrado' }, { status: 404 })
+    return NextResponse.json({ ok: true })
+  } catch (err) {
+    console.error('[api/admin/guests] PATCH error:', err.message)
+    return NextResponse.json({ error: 'No se pudo actualizar al invitado' }, { status: 500 })
   }
 }
 
