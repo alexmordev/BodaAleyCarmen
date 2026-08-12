@@ -1,4 +1,4 @@
-# Feat — Panel de novios (accesos, sidebar, mesas) y ajustes del sitio (música y dress code)
+﻿# Feat — Panel de novios (orden, menú, accesos, sidebar, mesas) y ajustes del sitio (música, dress code y copys)
 
 **Worktree:** main
 **Fecha:** 2026-08-10
@@ -9,10 +9,41 @@
 
 ---
 
-## Cambios en revisión (v3)
+## Cambios en revisión (v5)
 
-Bloque temporal: se borra —junto con los marcadores `[v2]` y `[v3]`— al aprobar la
-spec para codear.
+Bloque temporal: se borra —junto con los marcadores `[v2]`, `[v3]`, `[v4]` y
+`[v5]`— al aprobar la spec para codear.
+
+**v5 · copys de alojamiento, regalos y RSVP**
+
+- **Título y Objetivo** · los ajustes del sitio dejan de ser solo dress code y
+  honor: entran tres copys sueltos (alojamiento, regalos, fecha de RSVP).
+- **Alcance** · entra quitar la nota al pie de *Dónde quedarse*, reescribir el
+  párrafo de regalos sin nombrar el efectivo y adelantar la fecha límite del RSVP
+  al 30 de septiembre 2026; no entra tocar el bloque de transferencia ni la
+  lógica del RSVP.
+- **Decisiones** · el bloque bancario ya dice de qué va el regalo, así que el
+  párrafo puede ser indirecto; la nota al pie se borra en vez de reescribirse.
+- **Entregables** · uno nuevo: 9 (copys del sitio).
+- **Validación** · tres condiciones nuevas.
+- **Desvío del roadmap** · la justificación anota los tres copys como
+  refinamiento de la Fase 3, misma puerta que el dress code.
+
+**v4 · orden del panel, menú rápido, paginación del resumen y copy de honor**
+
+- **Título y Objetivo** · el panel además se reordena y gana navegación; el sitio
+  deja de hablar de «padrinos».
+- **Alcance** · entran el orden nuevo de secciones, el menú rápido, la paginación
+  del *Resumen por invitado* y el cambio de copy a «Asistente de Honor»; sale del
+  «No entra» la línea que descartaba paginar el resumen; no entra renombrar el rol
+  `padrinos` en BD ni rediseñar el sobre dorado.
+- **Decisiones** · la paginación del resumen es de cliente (los datos ya llegan
+  completos), el menú rápido es navegación por anclas, el orden va «alta →
+  consulta → log», y «Asistente de Honor» es solo etiqueta visible.
+- **Entregables** · tres nuevos: 6 (orden + menú), 7 (resumen paginado) y 8 (copy).
+- **Validación** · cinco condiciones nuevas.
+- **Desvío del roadmap** · la justificación anota el copy de honor como
+  refinamiento de la Fase 3.
 
 **v3 · dress code**
 
@@ -47,7 +78,13 @@ con buscador, la tabla de invitados se adelgaza y el detalle de cada persona
 renombrar y adornar con foto e historia desde el propio panel. **[v2]** Además, la
 música del sitio deja de sonar sola en una pestaña que el invitado ya no está
 mirando **[v3]** y la sección de código de vestimenta dice con ejemplos qué ponerse,
-qué no y con qué clima contar.
+qué no y con qué clima contar. **[v4]** El panel además se lee en el orden en que se
+usa —dar de alta, consultar, acomodar mesas, revisar el log— con un menú rápido
+para saltar entre secciones, y el sitio deja de llamar «padrino» a nadie: quien
+recibe el sobre dorado es **Asistente de Honor**. **[v5]** Y tres copys sueltos se
+ponen al día: la nota al pie de *Dónde quedarse* deja de prometer una lista que no
+va a llegar, el párrafo de regalos deja de decir «efectivo» y la fecha límite para
+confirmar se adelanta al 30 de septiembre 2026.
 
 ## 2. Alcance
 
@@ -67,6 +104,23 @@ qué no y con qué clima contar.
   reservados nombrados (**Blanco** para la novia, **Azul Navy** para el novio),
   aviso amable de qué prendas no encajan (jeans, chándal, gorras) y nota de que es
   un jardín en noviembre.
+- [v4] Orden nuevo de las secciones del panel: cuadros de resumen (donde están),
+  *Nuevo invitado*, *Resumen por invitado*, *Mesas* y, al final, *Ingresos
+  recientes*.
+- [v4] Menú rápido de navegación a esas cuatro secciones (los cuadros de resumen
+  quedan fuera del menú).
+- [v4] *Resumen por invitado* paginado de 10 en 10, sobre el resultado ya
+  filtrado por su buscador y sus filtros.
+- [v4] Copy visible del sitio y del panel sin «padrino/madrina»: el rol se llama
+  **Asistente de Honor** (rol impreso en el sobre, etiqueta de la carta, badge del
+  panel y textos que lo nombren). El sobre dorado se conserva tal cual.
+- [v5] La nota al pie de la sección *Dónde quedarse* («Enlaces de búsqueda por
+  zona · fijaremos casas concretas recomendadas pronto») desaparece.
+- [v5] El párrafo de la sección *Regalos* se reescribe sin nombrar el efectivo ni
+  la luna de miel de forma explícita: la insinuación basta y el bloque de
+  transferencia que va debajo ya dice el cómo.
+- [v5] La fecha límite del RSVP pasa de «15 de octubre 2026» a «30 de septiembre
+  2026».
 
 **No entra**
 - Ver la foto o la historia de la mesa en el sitio de los invitados: esto es solo
@@ -74,13 +128,24 @@ qué no y con qué clima contar.
 - Cambiar el diseño del panel más allá de lo que exigen el sidebar y el dropdown
   (paleta, tipografías y tarjetas siguen igual).
 - Reordenar mesas, cambiar su número de lugares ni sentar por arrastre.
-- Paginar el *Resumen por invitado* (su buscador y filtros ya existen y bastan).
 - Editar nombre, rol o grupo de una persona desde el sidebar.
+- [v4] Renombrar el rol `padrinos` en la BD ni en el código (tabla `roles`,
+  `lib/repo.js`, API): el slug interno sigue igual y no hay migración; solo cambia
+  el texto que se lee.
+- [v4] Rediseñar el sobre dorado ni sus animaciones: cambia el texto del rol, no
+  la variante `.opener.padrinos` ni sus estilos.
+- [v4] Rediseñar la topbar del panel ni convertir el menú rápido en un sidebar de
+  navegación: es un salto a secciones, no una reestructura.
 - [v2] Tocar el botón de silencio, las dos canciones o el fundido cruzado de la
   sección Boda: la pausa por visibilidad se añade sin cambiar nada de eso.
 - [v3] Rediseñar la sección de vestimenta: los bloques nuevos reutilizan los
   estilos que ya existen (`.dress`, `.rc`, `.free`); nada de fotos, moodboard,
   swatches nuevos ni cambios de paleta o tipografía.
+- [v5] Tocar el bloque de transferencia de *Regalos* (`BANK`, campos copiables,
+  concepto) ni la lista de alojamientos de *Dónde quedarse*: solo se quita la nota
+  al pie y se reescribe el párrafo.
+- [v5] Cambiar la lógica del RSVP, su cierre automático ni la fecha de la boda: la
+  fecha límite es texto visible, no una regla que el código aplique.
 
 ## 3. Decisiones
 
@@ -118,6 +183,31 @@ qué no y con qué clima contar.
   camisa con pantalón de vestir») para que nadie quede fuera de la guía.
 - [v3] **El clima va junto al dress code, no en `Venue`** — enterarse de que es un
   jardín en noviembre importa cuando se está eligiendo qué ponerse.
+- [v4] **El orden del panel sigue el uso real: alta → consulta → mesas → log** —
+  hoy *Nuevo invitado* está al final, después del log, y es lo primero que se hace
+  al preparar la boda; los ingresos recientes son diagnóstico y bajan al pie.
+- [v4] **La paginación del *Resumen por invitado* es de cliente** — al contrario
+  que la de ingresos: `summary` ya llega completo en la misma carga y son cientos
+  de filas, no un log que crece sin techo. Se pagina de 10 en 10 sobre el
+  resultado ya filtrado y se vuelve a la página 1 al buscar o cambiar de filtro.
+- [v4] **El menú rápido es navegación por anclas, no un router** — cada sección
+  recibe un `id` y el menú hace scroll suave hasta ella; sin rutas nuevas ni estado
+  compartido. Los cuadros de resumen quedan fuera porque están siempre a la vista.
+- [v4] **«Asistente de Honor» es etiqueta visible, el slug interno sigue siendo
+  `padrinos`** — renombrar el rol en BD obligaría a migración y a tocar
+  `lib/repo.js`, la API y el panel por un cambio de palabra. La regla: el código
+  dice `padrinos`, la persona lee «Asistente de Honor».
+- [v4] **El sobre dorado se queda y solo cambia su texto** — la nota pide quitar la
+  palabra, no el sobre: la variante dorada sigue distinguiendo a quien lo recibe.
+- [v5] **La nota de alojamiento se borra, no se reescribe** — promete una lista
+  curada («fijaremos casas concretas pronto») que nadie va a publicar; a un mes de
+  la boda una promesa sin cumplir resta más que la aclaración que aporta.
+- [v5] **El párrafo de regalos insinúa y el bloque bancario concreta** — decir
+  «efectivo» encima de una CLABE es redundante y suena a tarifa; el texto habla del
+  viaje y deja que los datos de transferencia digan el resto sin ponerle nombre.
+- [v5] **La fecha límite solo cambia de texto** — no hay validación ni cierre
+  automático atado a ella, así que adelantarla es una edición de copy en un único
+  punto de `app/WeddingApp.jsx`.
 
 ## 4. Entregables
 
@@ -155,6 +245,32 @@ Cada uno deja el producto utilizable de punta a punta; se demuestran en orden.
    estilos existentes.
    *Demo:* abrir la sección en el móvil y leer de un tirón qué ponerse, qué evitar,
    qué dos colores están reservados y con qué clima contar.
+6. [v4] **Panel reordenado con menú rápido** — en `app/novios/page.jsx` las
+   secciones pasan a ir *Nuevo invitado* → *Resumen por invitado* → *Mesas* →
+   *Ingresos recientes* (los cuadros de resumen no se mueven), cada una con su
+   `id`, y encima aparece un menú de cuatro accesos que hace scroll hasta ellas.
+   *Demo:* abrir el panel en el móvil, pulsar «Mesas» en el menú y aterrizar en la
+   sección; bajar del todo y comprobar que el log queda al final.
+7. [v4] **Resumen por invitado paginado** — controles *Anterior / Siguiente* con
+   «página N de M» sobre la lista ya filtrada, en tabla de escritorio y en tarjetas
+   móviles; buscar o cambiar de filtro devuelve a la página 1.
+   *Demo:* con más de 10 invitados, recorrer dos páginas, filtrar por «Sin resp.»
+   y ver que la paginación se recalcula desde la primera página.
+8. [v4] **«Asistente de Honor» en todo el copy visible** — el rol impreso del sobre
+   dorado, la etiqueta de la carta y el badge del panel dejan de decir
+   «Padrino/Madrina/Padrinos»; el fallback de `getGuestRole()` en
+   `app/WeddingApp.jsx` pasa a «Asistente de Honor». Sin migración: el slug
+   `padrinos` sigue intacto en BD y código.
+   *Demo:* abrir un enlace de ese rol y leer «Asistente de Honor» en el sobre y en
+   la carta; abrir el panel y ver el mismo texto en el badge de esa persona.
+9. [v5] **Copys de alojamiento, regalos y RSVP al día** — en `app/WeddingApp.jsx`
+   se borra el `<p className="note">` del final de `Stay`, se reescribe el párrafo
+   del bloque `.money` de `Gifts` sin nombrar el efectivo y la línea `.fine` del
+   RSVP pasa a decir «antes del 30 de septiembre 2026». Tres ediciones de texto,
+   sin estilos ni lógica nuevos.
+   *Demo:* recorrer el sitio de un tirón: *Dónde quedarse* termina en la lista de
+   casas, *Regalos* se lee sin la palabra «efectivo» y el RSVP pide respuesta antes
+   del 30 de septiembre.
 
 ## 5. Validación
 
@@ -187,6 +303,23 @@ Cada uno deja el producto utilizable de punta a punta; se demuestran en orden.
       paleta o tipografía.
 - [ ] [v3] Un tercero lee la sección y sabe decir qué ponerse y qué dos colores no
       usar, sin preguntar por WhatsApp.
+- [ ] [v4] El panel muestra las secciones en el orden pedido y *Ingresos
+      recientes* es la última antes del pie.
+- [ ] [v4] El menú rápido lleva a las cuatro secciones y funciona igual en móvil y
+      escritorio, sin tapar contenido al aterrizar.
+- [ ] [v4] Con más de 10 invitados, el *Resumen por invitado* muestra 10 por página
+      y «página 1 de N» en tabla y en tarjetas; *Siguiente* no repite filas.
+- [ ] [v4] Buscar o cambiar de filtro en el resumen devuelve a la página 1 y el
+      total de páginas se recalcula sobre lo filtrado.
+- [ ] [v4] Ningún texto visible del sitio ni del panel dice «padrino», «madrina» ni
+      «padrinos»; el rol se lee «Asistente de Honor» y el sobre dorado sigue
+      apareciendo para quien lo tenía (el slug `padrinos` sigue en BD).
+- [ ] [v5] La sección *Dónde quedarse* termina en la última tarjeta de
+      alojamiento: no queda ninguna nota al pie ni hueco visible donde estaba.
+- [ ] [v5] El párrafo de *Regalos* no contiene «efectivo» ni pide dinero de forma
+      literal, y el bloque de transferencia sigue completo y copiable.
+- [ ] [v5] El sitio dice «30 de septiembre 2026» como fecha límite del RSVP y no
+      queda ninguna mención al 15 de octubre.
 - [ ] `npm run build` compila sin errores nuevos.
 
 ## Notas
@@ -206,5 +339,10 @@ Cada uno deja el producto utilizable de punta a punta; se demuestran en orden.
   pendiente de audio anotado en `roadmap.md` («en ocasiones la canción no se puede
   apagar»), que tampoco cuelga de ninguna fase. [v3] El dress code amplía un punto
   ya marcado como hecho en la Fase 3: es refinamiento de copy, del backlog
-  *Contenido y copy*, no una fase nueva.
+  *Contenido y copy*, no una fase nueva. [v4] El renombrado a «Asistente de Honor»
+  entra por la misma puerta que el dress code (copy de la Fase 3); el reorden, el
+  menú y la paginación del resumen son del mismo bloque de panel ya justificado.
+  [v5] Los copys de alojamiento, regalos y RSVP entran por esa misma puerta:
+  refinan puntos ya marcados como hechos en la Fase 3 (`Stay`, `Gifts`, RSVP) sin
+  abrir fase nueva.
 - **Aprobado:** 2026-08-10
