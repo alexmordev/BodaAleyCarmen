@@ -69,6 +69,22 @@ export default function NoviosPanel() {
   // Escritura en curso (crear/borrar mesa, sentar invitado…). Guarda el texto a
   // mostrar junto al spinner en la barra superior; null = nada en vuelo.
   const [working, setWorking] = useState(null)
+  // --- Ingresos recientes (paginados en el servidor) -----------------------
+  // `logInput` es lo que se teclea; `logQ` es el término ya aplicado (llega con
+  // retardo para no pedir al servidor una consulta por pulsación).
+  const [logInput, setLogInput] = useState('')
+  const [logQ, setLogQ] = useState('')
+  const [logPage, setLogPage] = useState(1)
+  const [logBusy, setLogBusy] = useState(false)
+  // El estado del log también vive en un ref: `load()` (que refresca el panel
+  // entero) necesita leer página y búsqueda sin volver a crearse cada vez que
+  // cambian, que dispararía una recarga completa por cada clic en «Siguiente».
+  const logRef = useRef({ page: 1, q: '' })
+  useEffect(() => { logRef.current = { page: logPage, q: logQ } }, [logPage, logQ])
+  // Última combinación página+búsqueda ya servida. Evita repetir la petición
+  // cuando el efecto se reejecuta sin que haya cambiado nada real (p. ej. al
+  // llegar el token y recrearse los callbacks).
+  const logKey = useRef(null)
 
   const showToast = useCallback((msg) => {
     setToast(msg)
@@ -78,13 +94,17 @@ export default function NoviosPanel() {
 
   const q = (path) => fetch(`${path}${path.includes('?') ? '&' : '?'}token=${encodeURIComponent(token)}`)
 
+  // URL del log con la página y la búsqueda vigentes.
+  const accessPath = (page, term) => `/api/admin/access?page=${page}&q=${encodeURIComponent(term)}`
+
   const load = useCallback(async (soft = false) => {
     if (!token) return
     soft ? setRefreshing(true) : setLoading(true)
     setError(null)
     try {
+      const { page, q: term } = logRef.current
       const [aRes, gRes, tRes] = await Promise.all([
-        q('/api/admin/access'), q('/api/admin/guests'), q('/api/admin/tables'),
+        q(accessPath(page, term)), q('/api/admin/guests'), q('/api/admin/tables'),
       ])
       if (!aRes.ok) {
         const j = await aRes.json().catch(() => ({}))
@@ -102,6 +122,46 @@ export default function NoviosPanel() {
   }, [token])
 
   useEffect(() => { load() }, [load])
+
+  // Recarga SOLO el log. Cambiar de página o buscar no debe volver a pedir
+  // invitados ni mesas: son la parte pesada de la carga y no cambian aquí.
+  const loadLog = useCallback(async (page, term) => {
+    if (!token) return
+    setLogBusy(true)
+    try {
+      const res = await q(accessPath(page, term))
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Error')
+      const j = await res.json()
+      setData((d) => ({ ...d, recent: j.recent, recentMeta: j.recentMeta }))
+      // El servidor recorta la página al último tramo existente; si la ajustó,
+      // el control de paginación tiene que reflejarlo (y no volver a pedirla).
+      if (j.recentMeta?.page && j.recentMeta.page !== page) {
+        logKey.current = `${j.recentMeta.page}|${term}`
+        setLogPage(j.recentMeta.page)
+      }
+    } catch (err) {
+      showToast(err.message)
+    } finally {
+      setLogBusy(false)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token, showToast])
+
+  // El buscador del log espera a que se deje de teclear y vuelve a la página 1.
+  useEffect(() => {
+    const t = setTimeout(() => { setLogQ(logInput.trim()); setLogPage(1) }, 300)
+    return () => clearTimeout(t)
+  }, [logInput])
+
+  // Página o búsqueda nuevas -> se repide el log. La primera combinación no se
+  // pide: ya viene en la carga inicial de `load()`.
+  useEffect(() => {
+    const key = `${logPage}|${logQ}`
+    if (logKey.current === null) { logKey.current = key; return }
+    if (logKey.current === key) return
+    logKey.current = key
+    loadLog(logPage, logQ)
+  }, [logPage, logQ, loadLog])
 
   // --- Modelo derivado -----------------------------------------------------
   const summaryById = useMemo(() => {
@@ -170,6 +230,11 @@ export default function NoviosPanel() {
     return [...rows, ...plusRows]
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [families])
+
+  // El log llega ya recortado del servidor: 10 filas más el total y el número
+  // de páginas que corresponden a la búsqueda vigente.
+  const logRows = data?.recent || []
+  const logMeta = data?.recentMeta || { page: 1, pages: 1, total: 0 }
 
   const stats = data?.stats
   const people = stats?.people || {}
@@ -401,26 +466,34 @@ export default function NoviosPanel() {
             <h2>Ingresos recientes</h2>
             <div className="desc">Últimos intentos de acceso a la invitación.</div>
           </div>
-          <div className="side"><span className="chip">Tiempo real</span></div>
+          <div className="side"><span className="chip">{logMeta.total} registro{logMeta.total === 1 ? '' : 's'}</span></div>
+        </div>
+        <div className="toolbar">
+          <div className="search">
+            <IcoSearch />
+            <input type="search" value={logInput} onChange={(e) => setLogInput(e.target.value)} placeholder="Buscar grupo en el log…" />
+          </div>
         </div>
         <div className="log">
-          {(data?.recent || []).map((l) => (
-            <div className="log-row" key={l.id}>
-              <div className={`log-ico ${l.success ? 'ok' : 'fail'}`}>{l.success ? <IcoCheck /> : <IcoX />}</div>
-              <div className="log-main">
-                <div className={`g ${l.success ? '' : 'tok'}`}>{l.family || 'token inválido'}</div>
-                <div className="sub"><span>{fmt(l.created_at)}</span><span>IP {l.ip || '—'}</span></div>
+          {logRows.length === 0
+            ? <div className="empty"><span className="serif">Sin ingresos</span>{logQ ? 'Ningún grupo del log coincide con esa búsqueda.' : 'Nadie ha abierto la invitación todavía.'}</div>
+            : logRows.map((l) => (
+              <div className="log-row" key={l.id}>
+                <div className={`log-ico ${l.success ? 'ok' : 'fail'}`}>{l.success ? <IcoCheck /> : <IcoX />}</div>
+                <div className="log-main">
+                  <div className={`g ${l.success ? '' : 'tok'}`}>{l.family || 'token inválido'}</div>
+                  <div className="sub"><span>{fmt(l.created_at)}</span><span>IP {l.ip || '—'}</span></div>
+                </div>
+                <div className={`log-res ${l.success ? 'ok' : 'fail'}`}>{l.success ? 'ok' : 'fallido'}</div>
               </div>
-              <div className={`log-res ${l.success ? 'ok' : 'fail'}`}>{l.success ? 'ok' : 'fallido'}</div>
-            </div>
-          ))}
+            ))}
         </div>
         <div className="log-table-wrap">
           <div className="twrap">
             <table className="data">
               <thead><tr><th>Fecha</th><th>Grupo</th><th>Resultado</th><th>IP</th></tr></thead>
               <tbody>
-                {(data?.recent || []).map((l) => (
+                {logRows.map((l) => (
                   <tr key={l.id}>
                     <td className="dim mono" style={{ fontSize: 12 }}>{fmt(l.created_at)}</td>
                     <td className={l.success ? 'name' : 'tok'}>{l.family || 'token inválido'}</td>
@@ -428,11 +501,16 @@ export default function NoviosPanel() {
                     <td className="dim mono">{l.ip || '—'}</td>
                   </tr>
                 ))}
-                {data && !data.recent?.length && <tr><td colSpan={4} className="empty" style={{ textAlign: 'center' }}>Sin ingresos aún.</td></tr>}
+                {logRows.length === 0 && (
+                  <tr><td colSpan={4} className="empty" style={{ textAlign: 'center' }}>
+                    {logQ ? 'Ningún grupo del log coincide con esa búsqueda.' : 'Sin ingresos aún.'}
+                  </td></tr>
+                )}
               </tbody>
             </table>
           </div>
         </div>
+        <Pager page={logMeta.page} pages={logMeta.pages} busy={logBusy} onPage={setLogPage} />
       </section>
 
       {/* NEW GUEST */}
@@ -485,6 +563,20 @@ function Shell({ children, onRefresh, refreshing, working, lastSync }) {
         </div>
       </div>
       <div className="app">{children}</div>
+    </div>
+  )
+}
+
+// Paginación «Anterior / Siguiente · página N de M». La usan el log de ingresos
+// (que pagina en el servidor) y el resumen por invitado (que pagina en cliente):
+// solo recibe números y un callback, no sabe de dónde salen las filas.
+function Pager({ page, pages, onPage, busy }) {
+  if (pages <= 1) return null
+  return (
+    <div className="pager">
+      <button className="mini" disabled={busy || page <= 1} onClick={() => onPage(page - 1)}>Anterior</button>
+      <span className="pinfo">página {page} de {pages}</span>
+      <button className="mini" disabled={busy || page >= pages} onClick={() => onPage(page + 1)}>Siguiente</button>
     </div>
   )
 }

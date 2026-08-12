@@ -148,6 +148,12 @@ td.tok{font-style:italic; color:var(--muted);}
 .log-res{font-family:'JetBrains Mono',monospace; font-size:9.5px; letter-spacing:.08em; text-transform:uppercase; flex:0 0 auto;}
 .log-res.ok{color:#37725c;} .log-res.fail{color:#a24f4f;}
 
+/* ---------- PAGINACION ---------- */
+.pager{display:flex; align-items:center; justify-content:center; gap:12px; padding:4px 20px 20px;}
+.pager .mini:disabled{opacity:.4; cursor:default;}
+.pager .mini:disabled:hover{border-color:var(--line); color:var(--ink-soft);}
+.pager .pinfo{font-family:'JetBrains Mono',monospace; font-size:9.5px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); white-space:nowrap;}
+
 /* ---------- FORM ---------- */
 .form{padding:4px 20px 22px;}
 .fgrid{display:grid; grid-template-columns:1fr; gap:16px;}
