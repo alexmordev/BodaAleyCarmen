@@ -53,6 +53,9 @@ const IcoWa = (p) => svg(
 )
 
 const RSVP_COLOR = { yes: 'var(--ok)', no: 'var(--bad)', pend: 'var(--warn)', na: 'var(--muted)' }
+// Filas por página, tanto en el resumen por invitado como en el log de ingresos
+// (allí lo aplica el servidor).
+const PER_PAGE = 10
 
 export default function NoviosPanel() {
   const token = useToken()
@@ -64,6 +67,7 @@ export default function NoviosPanel() {
   const [refreshing, setRefreshing] = useState(false)
   const [filter, setFilter] = useState('all')
   const [query, setQuery] = useState('')
+  const [page, setPage] = useState(1)   // página del resumen por invitado
   const [toast, setToast] = useState(null)
   const toastT = useRef(null)
   const [confirmP, setConfirmP] = useState(null)  // persona pendiente de borrar (abre modal)
@@ -249,7 +253,7 @@ export default function NoviosPanel() {
   const grpN = Number(groups.grupos_confirmados || 0)
   const grpT = Number(groups.grupos || 0)
 
-  // --- Filtro / búsqueda (por invitado) ------------------------------------
+  // --- Filtro / búsqueda / paginación (por invitado) -----------------------
   const shown = useMemo(() => peopleRows.filter((p) => {
     if (filter !== 'all' && p.rsvp !== filter) return false
     if (query) {
@@ -258,6 +262,16 @@ export default function NoviosPanel() {
     }
     return true
   }), [peopleRows, filter, query])
+
+  // Aquí la paginación es de cliente, al revés que la del log: el resumen ya
+  // llega entero en la misma carga y son cientos de filas, no un registro que
+  // crezca sin techo. Se pagina sobre lo YA filtrado.
+  const guestPages = Math.max(1, Math.ceil(shown.length / PER_PAGE))
+  const guestPage = Math.min(page, guestPages)
+  const pageRows = shown.slice((guestPage - 1) * PER_PAGE, guestPage * PER_PAGE)
+  // Buscar o cambiar de filtro devuelve al principio: quedarse en la página 4
+  // de un resultado que ahora tiene dos es desconcertante.
+  useEffect(() => { setPage(1) }, [filter, query])
 
   const selected = useMemo(() => peopleRows.find((p) => p.key === openKey) || null, [peopleRows, openKey])
   const tableName = (id) => tables.find((t) => t.id === id)?.name || null
@@ -454,9 +468,9 @@ export default function NoviosPanel() {
 
         {/* mobile cards */}
         <div className="flist">
-          {shown.length === 0
+          {pageRows.length === 0
             ? <div className="empty"><span className="serif">Sin resultados</span>Prueba con otro filtro o búsqueda.</div>
-            : shown.map((p) => <PersonCard key={p.key} p={p} onCopy={copy} onShare={shareWa} onDelete={askDelete} onOpen={setOpenKey} />)}
+            : pageRows.map((p) => <PersonCard key={p.key} p={p} onCopy={copy} onShare={shareWa} onDelete={askDelete} onOpen={setOpenKey} />)}
         </div>
 
         {/* desktop table */}
@@ -467,9 +481,9 @@ export default function NoviosPanel() {
                 <th>Invitado</th><th>Grupo</th><th>Rol</th><th>RSVP</th><th></th>
               </tr></thead>
               <tbody>
-                {shown.length === 0
+                {pageRows.length === 0
                   ? <tr><td colSpan={5} className="empty" style={{ textAlign: 'center' }}>Sin resultados</td></tr>
-                  : shown.map((p) => (
+                  : pageRows.map((p) => (
                     // Tipo y dieta ya no son columnas: se leen y se editan en el
                     // sidebar, que abre la fila entera.
                     <tr key={p.key} className="rowlink" onClick={() => setOpenKey(p.key)}>
@@ -490,6 +504,7 @@ export default function NoviosPanel() {
             </table>
           </div>
         </div>
+        <Pager page={guestPage} pages={guestPages} onPage={setPage} />
       </section>
 
       {/* MESAS */}
