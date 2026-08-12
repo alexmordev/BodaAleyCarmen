@@ -438,7 +438,6 @@ function Stay() {
           </a>
         ))}
       </div>
-      <p className="note reveal">Enlaces de búsqueda por zona · fijaremos casas concretas recomendadas pronto.</p>
     </section>
   )
 }
@@ -484,7 +483,9 @@ function Gifts() {
             <path d="M12 2v20M17 6.5c0-2-2.2-3-5-3s-5 1-5 3.2S9 9.5 12 10s5 1.3 5 3.5-2.2 3.3-5 3.3-5-1-5-3" />
           </svg>
         </div>
-        <p>Si de todos modos quieres consentirnos, lo que más nos ayudaría es un <b>regalo en efectivo para nuestra luna de miel</b>. Cada aporte nos acerca al viaje que soñamos juntos.</p>
+        {/* Deliberadamente indirecto: el bloque de transferencia que va debajo
+            ya dice de qué va. Nombrarlo aquí sonaba a tarifa. */}
+        <p>Si de todos modos quieres tener un detalle con nosotros, lo que más ilusión nos hace es que nos ayudes a llenar la maleta del <b>viaje que soñamos juntos</b>. Cada gesto nos acerca un poco más a ese destino.</p>
       </div>
 
       <div className="bank reveal">
@@ -944,7 +945,7 @@ function Rsvp() {
         <span className="lbl">{grupo ? '¿Quién asiste?' : 'Confirmar asistencia'}</span>
         <svg className="chk" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7" /></svg>
       </button>
-      <p className="fine reveal" style={done ? { opacity: 0 } : undefined}>Agradecemos tu respuesta antes del 15 de octubre 2026</p>
+      <p className="fine reveal" style={done ? { opacity: 0 } : undefined}>Agradecemos tu respuesta antes del 30 de septiembre 2026</p>
 
       {/* Cuadro emergente: ¿Quién asiste? */}
       {open && (
