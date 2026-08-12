@@ -43,6 +43,8 @@ const IcoX = (p) => svg(<path d="M18 6 6 18M6 6l12 12" />, p)
 const IcoPlus = (p) => svg(<path d="M12 5v14M5 12h14" />, p)
 const IcoUsers = (p) => svg(<><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></>, p)
 const IcoLink = (p) => svg(<><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /></>, p)
+const IcoChevron = (p) => svg(<path d="m6 9 6 6 6-6" />, p)
+const IcoImage = (p) => svg(<><rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="8.5" cy="8.5" r="1.5" /><path d="m21 15-5-5L5 21" /></>, p)
 const IcoTrash = (p) => svg(<><path d="M3 6h18" /><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" /><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /><path d="M10 11v6" /><path d="M14 11v6" /></>, p)
 // Glifo de WhatsApp: es macizo, asi que invierte el relleno/trazo del resto.
 const IcoWa = (p) => svg(
@@ -303,6 +305,33 @@ export default function NoviosPanel() {
     } catch (err) { showToast(err.message) } finally { setWorking(null) }
   }
 
+  // Renombra la mesa o guarda su historia (mismo endpoint, campos distintos).
+  const patchTable = async (id, patch, label) => {
+    setWorking('Guardando mesa…')
+    try {
+      const res = await fetch(`/api/admin/tables?token=${encodeURIComponent(token)}`, {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, ...patch }),
+      })
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Error')
+      showToast(label); await load(true)
+    } catch (err) { showToast(err.message) } finally { setWorking(null) }
+  }
+
+  // Sube la foto de la mesa. El archivo viaja como multipart; la validación de
+  // tipo y peso la hace el servidor (aquí no se recorta ni se comprime).
+  const uploadTablePhoto = async (id, file) => {
+    setWorking('Subiendo foto…')
+    try {
+      const fd = new FormData()
+      fd.append('id', id)
+      fd.append('photo', file)
+      const res = await fetch(`/api/admin/tables/photo?token=${encodeURIComponent(token)}`, { method: 'POST', body: fd })
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Error')
+      showToast('Foto guardada'); await load(true)
+    } catch (err) { showToast(err.message) } finally { setWorking(null) }
+  }
+
   const addTable = async () => {
     setWorking('Creando mesa…')
     try {
@@ -474,7 +503,8 @@ export default function NoviosPanel() {
         <div className="mesas">
           {tables.map((t) => (
             <Mesa key={t.id} table={t} seated={allPeople.filter((p) => p.table_id === t.id)}
-              pool={allPeople.filter((p) => !p.table_id)} onSeat={seat} onUnseat={(mid) => seat(mid, null)} onDelete={removeTable} />
+              pool={allPeople.filter((p) => !p.table_id)} onSeat={seat} onUnseat={(mid) => seat(mid, null)} onDelete={removeTable}
+              busy={!!working} onPatch={patchTable} onPhoto={uploadTablePhoto} />
           ))}
           {tables.length === 0 && <div className="mesa-empty" style={{ gridColumn: '1/-1' }}>Aún no hay mesas. Añade la primera.</div>}
         </div>
@@ -809,16 +839,60 @@ function Pool({ people }) {
   )
 }
 
-function Mesa({ table, seated, pool, onSeat, onUnseat, onDelete }) {
+function Mesa({ table, seated, pool, onSeat, onUnseat, onDelete, busy, onPatch, onPhoto }) {
   const used = seated.length
   const conf = seated.filter((p) => p.fam.rsvp === 'yes').length
   const pend = seated.filter((p) => p.fam.rsvp === 'pend').length
   const no = seated.filter((p) => p.fam.rsvp === 'no').length
   const badgeCls = used > table.seats ? 'over' : used === table.seats ? 'full' : ''
+
+  // Nombre editable en sitio: se pulsa, se escribe y se guarda con Enter o al
+  // salir del campo. Escape descarta.
+  const [editing, setEditing] = useState(false)
+  const [name, setName] = useState(table.name)
+  // Foto e historia viven plegadas: la mesa se usa sobre todo para sentar gente,
+  // y el material de apoyo solo estorba cuando no se está mirando.
+  const [open, setOpen] = useState(false)
+  const [story, setStory] = useState(table.story || '')
+  // Una foto borrada del disco (redespliegue) deja la ruta en la BD apuntando a
+  // nada: se detecta al fallar la carga y se avisa en vez de dejar el hueco roto.
+  const [photoGone, setPhotoGone] = useState(false)
+  const fileRef = useRef(null)
+
+  // Tras guardar, los datos vuelven del servidor: se resincroniza lo editable.
+  useEffect(() => { setName(table.name) }, [table.name])
+  useEffect(() => { setStory(table.story || ''); setPhotoGone(false) }, [table.story, table.photo_path])
+
+  const commitName = () => {
+    setEditing(false)
+    const next = name.trim()
+    if (!next) { setName(table.name); return }
+    if (next !== table.name) onPatch(table.id, { name: next }, 'Mesa renombrada')
+  }
+
+  const pickPhoto = (e) => {
+    const file = e.target.files?.[0]
+    // El input se limpia para que volver a elegir el mismo archivo dispare change.
+    e.target.value = ''
+    if (file) onPhoto(table.id, file)
+  }
+
   return (
     <div className="mesa">
       <div className="mesa-head">
-        <div className="mesa-name">{table.name}</div>
+        {editing ? (
+          <input
+            className="ctrl mesa-name-edit" value={name} autoFocus maxLength={120}
+            onChange={(e) => setName(e.target.value)}
+            onBlur={commitName}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') { e.preventDefault(); e.target.blur() }
+              if (e.key === 'Escape') { setName(table.name); setEditing(false) }
+            }}
+          />
+        ) : (
+          <button type="button" className="mesa-name" title="Renombrar la mesa" onClick={() => setEditing(true)}>{table.name}</button>
+        )}
         <span className={`seatbadge ${badgeCls}`}>{used}/{table.seats}</span>
       </div>
       <div className="mesa-conf">
@@ -844,6 +918,36 @@ function Mesa({ table, seated, pool, onSeat, onUnseat, onDelete }) {
             <option value="">+ Sentar invitado…</option>
             {pool.map((p) => <option key={p.id} value={p.id}>{p.name} · {p.fam.group}</option>)}
           </select>
+        </div>
+      )}
+      <button type="button" className="mesa-toggle" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+        <IcoChevron className={open ? 'up' : ''} />
+        Foto e historia
+        {(table.photo_path || table.story) && <span className="d" title="Esta mesa ya tiene foto o historia" />}
+      </button>
+      {open && (
+        <div className="mesa-drop">
+          {table.photo_path && !photoGone ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img className="mesa-photo" src={table.photo_path} alt={`Foto de ${table.name}`} onError={() => setPhotoGone(true)} />
+          ) : (
+            <div className="mesa-photo-empty">
+              {table.photo_path ? 'La foto ya no está en el servidor (se perdió en un despliegue). Vuelve a subirla.' : 'Sin foto todavía.'}
+            </div>
+          )}
+          <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={pickPhoto} />
+          <button type="button" className="mini" disabled={busy} onClick={() => fileRef.current?.click()}>
+            <IcoImage />{table.photo_path ? 'Cambiar foto' : 'Subir foto'}
+          </button>
+          <textarea
+            className="ctrl mesa-story" value={story} rows={3} disabled={busy}
+            onChange={(e) => setStory(e.target.value)}
+            placeholder="Quién se sienta aquí y por qué. Ej. «Los primos de Guadalajara, los del karaoke.»"
+          />
+          <button
+            type="button" className="mini" disabled={busy || story.trim() === (table.story || '')}
+            onClick={() => onPatch(table.id, { story: story.trim() }, 'Historia guardada')}
+          ><IcoCheck />Guardar historia</button>
         </div>
       )}
       <button className="mesa-del" onClick={() => onDelete(table.id)}>Eliminar mesa</button>

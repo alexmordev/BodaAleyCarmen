@@ -32,6 +32,9 @@ Thumbs.db
 skills-lock.json
 IMAGENES-PENDIENTES.md
 
+# Fotos de mesa subidas desde el panel (viven en el disco del servidor, no en git)
+/public/images/mesas/
+
 # Env
 .env
 .env.local

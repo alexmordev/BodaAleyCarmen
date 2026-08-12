@@ -2,10 +2,14 @@
 //   GET    /api/admin/tables?token=<novios>            -> lista de mesas
 //   POST   /api/admin/tables?token=<novios>            -> crea una mesa { name?, seats? }
 //   PATCH  /api/admin/tables?token=<novios>            -> sienta/libera { memberId, tableId|null }
+//                                                        o edita la mesa { id, name?, story? }
 //   DELETE /api/admin/tables?token=<novios>&id=<mesa>  -> borra una mesa (libera invitados)
+//
+// La foto de la mesa NO va por aqui: es multipart y vive en
+// POST /api/admin/tables/photo.
 import { NextResponse } from 'next/server'
 import { requireNovios } from '@/lib/admin'
-import { listTables, createTable, deleteTable, assignMember } from '@/lib/repo'
+import { listTables, createTable, deleteTable, assignMember, updateTable } from '@/lib/repo'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -46,7 +50,24 @@ export async function PATCH(req) {
   if (!g.ok) return NextResponse.json({ error: g.error }, { status: g.status })
   let body
   try { body = await req.json() } catch { return NextResponse.json({ error: 'JSON invalido' }, { status: 400 }) }
-  const { memberId, tableId } = body || {}
+  // Dos operaciones distintas sobre el mismo verbo: editar la mesa (llega `id`)
+  // o sentar/liberar a una persona (llega `memberId`).
+  const { memberId, tableId, id } = body || {}
+  if (id) {
+    const patch = {}
+    if ('name' in body) patch.name = body.name
+    if ('story' in body) patch.story = body.story
+    if (!Object.keys(patch).length) return NextResponse.json({ error: 'Nada que actualizar' }, { status: 400 })
+    try {
+      const { updated } = await updateTable(id, patch)
+      if (!updated) return NextResponse.json({ error: 'La mesa no existe' }, { status: 404 })
+      return NextResponse.json({ ok: true })
+    } catch (err) {
+      if (err.code === 'BAD_NAME') return NextResponse.json({ error: err.message }, { status: 400 })
+      console.error('[api/admin/tables] PATCH mesa error:', err.message)
+      return NextResponse.json({ error: 'No se pudo actualizar la mesa' }, { status: 500 })
+    }
+  }
   if (!memberId) return NextResponse.json({ error: 'Falta memberId' }, { status: 400 })
   try {
     await assignMember(memberId, tableId || null)
